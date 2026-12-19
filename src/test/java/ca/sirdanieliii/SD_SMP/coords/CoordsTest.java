@@ -1,15 +1,19 @@
 package ca.sirdanieliii.SD_SMP.coords;
 
+import ca.sirdanieliii.SD_SMP.PlayerCache;
 import ca.sirdanieliii.SD_SMP.SD_SMP;
 import ca.sirdanieliii.SD_SMP.commands.CommandManager;
-import ca.sirdanieliii.SD_SMP.commands.subcommands.coords.coordsTeleport;
 import ca.sirdanieliii.SD_SMP.configuration.ConfigManager;
-import ca.sirdanieliii.SD_SMP.configuration.configs.ConfigPlayer;
+import ca.sirdanieliii.SD_SMP.events.Events;
+import net.md_5.bungee.api.ChatMessageType;
 import net.md_5.bungee.api.chat.BaseComponent;
 import org.bukkit.*;
 import org.bukkit.command.Command;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.scheduler.BukkitScheduler;
+import org.bukkit.scheduler.BukkitTask;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedStatic;
@@ -20,6 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -31,6 +36,9 @@ class CoordsTest {
     private final Command command = mock(Command.class);
     private final List<BaseComponent> chat = new ArrayList<>();
     private final List<BaseComponent> received = new ArrayList<>();
+    private final List<BaseComponent> bars = new ArrayList<>();
+    private final List<Runnable> ticks = new ArrayList<>();
+    private final List<BukkitTask> tasks = new ArrayList<>();
     private final List<World> worlds = new ArrayList<>();
     private MockedStatic<Bukkit> bukkit;
     private MockedStatic<SD_SMP> plugin;
@@ -60,11 +68,25 @@ class CoordsTest {
         bukkit.when(Bukkit::getWorlds).thenReturn(worlds);
         player = player("Steve", chat);
         alex = player("Alex", received);
+        UUID id = player.getUniqueId();
+        bukkit.when(() -> Bukkit.getPlayer(id)).thenReturn(player);
+        Player.Spigot spigot = player.spigot();
+        doAnswer(call -> bars.add(call.getArgument(1))).when(spigot)
+                .sendMessage(eq(ChatMessageType.ACTION_BAR), any(BaseComponent.class));
+        BukkitScheduler scheduler = mock(BukkitScheduler.class);
+        bukkit.when(Bukkit::getScheduler).thenReturn(scheduler);
+        when(scheduler.runTaskTimer(eq(instance), any(Runnable.class), eq(2L), eq(2L))).thenAnswer(call -> {
+            ticks.add(call.getArgument(1));
+            BukkitTask task = mock(BukkitTask.class);
+            tasks.add(task);
+            return task;
+        });
         bukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of(player, alex));
         data = Files.createDirectory(folder.resolve("playerdata")).resolve(player.getUniqueId() + ".yml");
         Files.copy(getClass().getResourceAsStream("/default_player_config.yml"), data);
 
         ConfigManager.linesPerPaginatedChat = 2;
+        ConfigManager.coordsTrackingRadius = 3.0;
         try (var reader = new InputStreamReader(getClass().getResourceAsStream("/error_messages.yml"), StandardCharsets.UTF_8)) {
             YamlConfiguration messages = YamlConfiguration.loadConfiguration(reader);
             for (String key : messages.getKeys(false)) ConfigManager.generalMsgs.put(key, messages.getString(key));
@@ -74,8 +96,7 @@ class CoordsTest {
 
     @AfterEach
     void close() {
-        if (player != null) coordsTeleport.clearClicks(player);
-        if (alex != null) coordsTeleport.clearClicks(alex);
+        PlayerCache.clear();
         plugin.close();
         bukkit.close();
     }
@@ -273,6 +294,23 @@ class CoordsTest {
     }
 
     @Test
+    void sortingSpansWorldsAndPagesWithoutRewritingPlayerData() throws IOException {
+        run("set Zulu 1 64 2");
+        run("set Bravo 1 64 2 overworld");
+        run("set alpha 1 64 2 nether");
+        run("set charlie 1 64 2");
+        String before = Files.readString(data);
+        run("list all");
+        assertTrue(text().contains("alpha") && text().indexOf("alpha") < text().indexOf("Bravo"));
+        assertFalse(text().contains("Zulu"));
+        run(click(chat, "list"));
+        assertTrue(text().contains("charlie") && text().indexOf("charlie") < text().indexOf("Zulu"));
+        assertEquals(List.of("all", "alpha", "Bravo", "charlie", "Zulu"), complete("list "));
+        assertEquals(before, Files.readString(data));
+        assertTrue(before.indexOf("Zulu") < before.indexOf("charlie"));
+    }
+
+    @Test
     void listsCurrentWorldFirstAndKeepsFiltersAcrossPages() {
         run("set Home 1 64 0 overworld");
         run("set Home 2 64 0 overworld snowymountainarena");
@@ -368,9 +406,212 @@ class CoordsTest {
         worlds.remove(arena);
         manager.onCommand(alex, command, "coords", link.split(" "));
         worlds.add(arena);
-        coordsTeleport.clearClicks(alex);
+        PlayerCache.remove(alex);
         manager.onCommand(alex, command, "coords", link.split(" "));
         verify(alex, times(1)).teleport(any(Location.class));
+    }
+
+    @Test
+    void historyNavigatesExactDeparturesAndDiscardsOnlyTheSuccessfulNewBranch() {
+        AtomicReference<Location> position = new AtomicReference<>(new Location(arena, -0.2, 70.2, 4.8, 23, -9));
+        Location origin = position.get();
+        when(player.getLocation()).thenAnswer(call -> position.get().clone());
+        when(player.teleport(any(Location.class))).thenAnswer(call -> {
+            position.set(call.getArgument(0));
+            return true;
+        });
+        run("teleport");
+        verify(player).sendMessage(contains("no teleport history"));
+        assertTrue(complete("teleport ").isEmpty());
+        run("set Base 5 64 7 overworld");
+        run(click(chat, "teleport"));
+        Location base = new Location(main, 5.5, 64, 7.5, 23, -9);
+        assertEquals(base, position.get());
+        run("set Mine 8 55 6 nether");
+        run(click(chat, "teleport"));
+        Location mine = position.get();
+        assertEquals(List.of("back"), complete("teleport "));
+        run("teleport");
+        assertTrue(text().contains("Page 1 of 2"));
+        assertTrue(text().indexOf("Mine") < text().indexOf("Base"));
+        String mineVisit = click(chat, "teleport");
+        run("teleport 2");
+        assertTrue(text().contains("Departure"));
+        run(click(chat, "teleport"));
+        assertEquals(origin, position.get());
+        assertEquals(List.of("forward"), complete("teleport "));
+        run("teleport forward");
+        assertEquals(base, position.get());
+        assertEquals(List.of("back", "forward"), complete("teleport "));
+        run(mineVisit);
+        assertEquals(mine, position.get());
+        run("teleport back");
+        assertEquals(base, position.get());
+        run("set New 9 64 9 overworld");
+        String branch = click(chat, "teleport");
+        doReturn(false).when(player).teleport(any(Location.class));
+        run(branch);
+        run("teleport back");
+        assertEquals(List.of("back", "forward"), complete("teleport "));
+        assertEquals("Base", PlayerCache.get(player).getTeleportHistory().relative(0).location().name());
+        doReturn(true).when(player).teleport(any(Location.class));
+        run(branch);
+        assertEquals(List.of("back"), complete("teleport "));
+        run(mineVisit);
+        verify(player).sendMessage(contains("invalid or expired"));
+        run("teleport forward");
+        verify(player).sendMessage(contains("no later location"));
+    }
+
+    @Test
+    void walkingAddsADepartureAndOldLinksExpireWithoutChangingTheHistoryCursor() {
+        TeleportHistory history = PlayerCache.get(player).getTeleportHistory();
+        CoordLocation start = CoordLocation.at("Departure", player.getLocation());
+        CoordLocation camp = CoordLocation.at("Camp", new Location(main, 5.5, 70, 8.5));
+        CoordLocation walked = CoordLocation.at("Departure", new Location(main, 6.25, 70, 8.5, 91, 12));
+        CoordLocation cave = CoordLocation.at("Cave", new Location(main, 6.5, 25, 9.5));
+        history.record(start, camp);
+        UUID oldest = history.relative(-1).id();
+        history.record(walked, cave);
+        assertEquals(walked, history.relative(-1).location());
+        assertEquals(camp, history.relative(-2).location());
+        UUID click = history.createClick(camp);
+        for (int i = 0; i < 256; i++) history.createClick(cave);
+        assertNull(history.getClick(click));
+        assertEquals(start, history.find(oldest).location());
+        for (int i = 0; i < 50; i++) {
+            history.record(cave, camp);
+            history.record(camp, cave);
+        }
+        assertEquals(100, history.getVisits().size());
+        assertNull(history.find(oldest));
+        assertEquals(cave, history.relative(0).location());
+        assertEquals(camp, history.relative(-99).location());
+        assertNull(history.relative(-100));
+        assertNull(history.relative(1));
+    }
+
+    @Test
+    void backRechecksPermissionWorldAndBorderAndLogoutExpiresHistory() {
+        run("set Town 10 70 10 overworld");
+        run(click(chat, "teleport"));
+        run("teleport");
+        String visit = click(chat, "teleport");
+        manager.onCommand(alex, command, "coords", visit.split(" "));
+        verify(alex, never()).teleport(any(Location.class));
+        when(player.hasPermission("sd_smp.coords.teleport")).thenReturn(false);
+        assertTrue(complete("teleport ").isEmpty());
+        run("teleport back");
+        when(player.hasPermission("sd_smp.coords.teleport")).thenReturn(true);
+        worlds.remove(arena);
+        run("teleport back");
+        worlds.add(arena);
+        when(arena.getWorldBorder().isInside(any())).thenReturn(false);
+        run("teleport back");
+        assertEquals(List.of("back"), complete("teleport "));
+        PlayerCache.remove(player);
+        run(visit);
+        assertTrue(complete("teleport ").isEmpty());
+        verify(player, times(1)).teleport(any(Location.class));
+    }
+
+    @Test
+    void tracksOnlyForViewerRepeatsAndStopsWithinThreeDimensionalRadius() throws IOException {
+        Location start = new Location(arena, 0.5, 70, 0.5);
+        when(player.getLocation()).thenReturn(start);
+        run("set A&B 12 70 0");
+        String before = Files.readString(data);
+        run("track A&B");
+        CoordTracker tracker = PlayerCache.get(player).getTracker();
+        assertEquals("A&B", tracker.getTarget().name());
+        assertEquals("Tracking A&B [12 70 0] in SnowyMountainArena (Overworld)", bars.get(0).toPlainText());
+        assertTrue(bars.get(0).toLegacyText().contains("§aSnowyMountainArena (Overworld)"));
+        Runnable tick = ticks.get(0);
+        for (int i = 0; i < 20; i++) tick.run();
+        verify(player, times(22)).spawnParticle(eq(Particle.REDSTONE), doubleThat(x -> x > 0.5 && x <= 6.5),
+                eq(70.9), eq(0.5), eq(1), eq(0.0), eq(0.0), eq(0.0), eq(0.0), any(Particle.DustOptions.class));
+        verify(alex, never()).spawnParticle(any(), anyDouble(), anyDouble(), anyDouble(), anyInt(),
+                anyDouble(), anyDouble(), anyDouble(), anyDouble(), any(Particle.DustOptions.class));
+        assertEquals(3, bars.size());
+        when(player.getLocation()).thenReturn(new Location(arena, 12.5, 74, 0.5));
+        tick.run();
+        assertNotNull(tracker.getTarget());
+        ConfigManager.coordsTrackingRadius = 4;
+        tick.run();
+        assertNull(tracker.getTarget());
+        verify(tasks.get(0)).cancel();
+        assertEquals("", bars.get(bars.size() - 1).toPlainText());
+        assertTrue(text().contains("Reached"));
+        assertEquals(before, Files.readString(data));
+    }
+
+    @Test
+    void trackOnlyUsesCurrentWorldAndClearsOnWorldChange() {
+        run("set Hut 50 70 4 nether");
+        run("set Hut 60 70 4");
+        run("set Hut 70 70 4 overworld");
+        run("set Fortress 65 70 4 nether");
+        run("set Bridge 80 70 4");
+        run("set stop 80 70 4 nether");
+        CoordTracker tracker = PlayerCache.get(player).getTracker();
+        assertEquals(List.of("stop", "Bridge", "Hut"), complete("track "));
+        assertEquals(List.of("overworld"), complete("track Hut "));
+        assertEquals(List.of("SnowyMountainArena"), complete("track Hut overworld "));
+        run("track Fortress");
+        assertNull(tracker.getTarget());
+        run("track Hut");
+        assertEquals(arena.getUID(), tracker.getTarget().worldId());
+        assertEquals(60.5, tracker.getTarget().x());
+        run("track Missing");
+        run("track Hut overworld missing");
+        run("track Hut overworld Test");
+        run("track Hut nether");
+        assertEquals(1, tasks.size());
+        assertEquals(arena.getUID(), tracker.getTarget().worldId());
+        run("track Bridge");
+        verify(tasks.get(0)).cancel();
+        assertEquals("Bridge", tracker.getTarget().name());
+        when(player.getWorld()).thenReturn(main);
+        Events.onPlayerChangedWorld(new PlayerChangedWorldEvent(player, arena));
+        assertNull(tracker.getTarget());
+        verify(tasks.get(1)).cancel();
+        assertEquals("", bars.get(2).toPlainText());
+        when(player.getWorld()).thenReturn(worlds.get(2));
+        when(player.getLocation()).thenReturn(new Location(worlds.get(2), 5.5, 70, 4.5));
+        run("track stop nether");
+        assertTrue(bars.get(3).toLegacyText().contains("§cTest_nether (Nether)"));
+        assertEquals("stop", tracker.getTarget().name());
+        run("track stop");
+        verify(tasks.get(2)).cancel();
+        assertNull(tracker.getTarget());
+        run("track stop");
+        verify(player).sendMessage(contains("aren't tracking"));
+    }
+
+    @Test
+    void trackingChecksPermissionAndCleansUpOnLogoutAndShutdown() {
+        run("set Far 50 75 0");
+        run("set Near here");
+        run("track Near");
+        assertTrue(tasks.isEmpty());
+        run("track Far");
+        CoordTracker tracker = PlayerCache.get(player).getTracker();
+        when(player.hasPermission("sd_smp.coords.track")).thenReturn(false);
+        ticks.get(0).run();
+        assertNull(tracker.getTarget());
+        verify(tasks.get(0)).cancel();
+        run("track Far");
+        assertTrue(complete("track ").isEmpty());
+        assertFalse(complete("tr").contains("track"));
+        assertNull(tracker.getTarget());
+        when(player.hasPermission("sd_smp.coords.track")).thenReturn(true);
+        run("track Far");
+        PlayerCache.remove(player);
+        verify(tasks.get(1)).cancel();
+        assertNull(PlayerCache.get(player).getTracker().getTarget());
+        run("track Far");
+        PlayerCache.clear();
+        verify(tasks.get(2)).cancel();
     }
 
     @Test

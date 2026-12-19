@@ -93,6 +93,10 @@ public class Coord {
         return name;
     }
 
+    public CoordLocation getDestination() {
+        return CoordLocation.at(name, new Location(world, x + 0.5, y, z + 0.5));
+    }
+
     private void displayDuplicateCoordMessage() {
         player.sendMessage(translateMsgClr("------------ | " + CommandManager.cmdClr("coords", true) + "COORDS &R&F| ------------>"));
         TextComponent errorStr = replaceStr(ConfigManager.errorMessage("coords_duplicate_2"), Map.of(
@@ -132,7 +136,7 @@ public class Coord {
         TextComponent component = translateMsgClrComponent(String.format("%s[&F%d %d %d%s]", colour, x, y, z, colour));
         if (viewer.hasPermission("sd_smp.coords.teleport")) {
             component.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new Text("Click to teleport")));
-            component.setClickEvent(coordsTeleport.createClick(viewer, world.getUID(), x, y, z));
+            component.setClickEvent(coordsTeleport.createClick(viewer, getDestination()));
         }
         return component;
     }

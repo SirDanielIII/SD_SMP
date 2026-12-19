@@ -1,7 +1,7 @@
 package ca.sirdanieliii.SD_SMP.events;
 
+import ca.sirdanieliii.SD_SMP.PlayerCache;
 import ca.sirdanieliii.SD_SMP.SD_SMP;
-import ca.sirdanieliii.SD_SMP.commands.subcommands.coords.coordsTeleport;
 import ca.sirdanieliii.SD_SMP.configuration.ConfigManager;
 import ca.sirdanieliii.SD_SMP.configuration.configs.ConfigPlayer;
 import ca.sirdanieliii.SD_SMP.items.ItemManager;
@@ -63,12 +63,18 @@ public class Events implements Listener {
     //Player Quit Message
     public static void onPlayerQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
-        coordsTeleport.clearClicks(player);
+        PlayerCache.remove(player);
         if (ConfigManager.customQuitMessages) {
             String message = Utilities.randomMsgFromLst(ConfigManager.quitMessages);
             event.setQuitMessage(translateMsgClr(ConfigManager.customQuitMessagesClr + player.getName() + " " + message));
         }
         Scoreboards.clearPlayerHealthObjective(player);
+    }
+
+    @EventHandler
+    public static void onPlayerChangedWorld(PlayerChangedWorldEvent event) {
+        Player player = event.getPlayer();
+        PlayerCache.get(player).getTracker().checkWorld(player);
     }
 
     @EventHandler

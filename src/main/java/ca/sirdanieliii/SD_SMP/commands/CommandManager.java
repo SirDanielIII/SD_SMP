@@ -5,6 +5,7 @@ import ca.sirdanieliii.SD_SMP.commands.subcommands.coords.coordsList;
 import ca.sirdanieliii.SD_SMP.commands.subcommands.coords.coordsSend;
 import ca.sirdanieliii.SD_SMP.commands.subcommands.coords.coordsSet;
 import ca.sirdanieliii.SD_SMP.commands.subcommands.coords.coordsTeleport;
+import ca.sirdanieliii.SD_SMP.commands.subcommands.coords.coordsTrack;
 import ca.sirdanieliii.SD_SMP.commands.subcommands.death.*;
 import ca.sirdanieliii.SD_SMP.commands.subcommands.ivan.ivanDog;
 import ca.sirdanieliii.SD_SMP.commands.subcommands.ivan.ivanDonkey;
@@ -31,7 +32,8 @@ public class CommandManager implements TabExecutor {
 
     public CommandManager() {
         List<SubCommand> ivan = Arrays.asList(new ivanDog(), new ivanDonkey());
-        List<SubCommand> coords = Arrays.asList(new coordsClear(), new coordsList(), new coordsSend(), new coordsSet());
+        List<SubCommand> coords = Arrays.asList(new coordsClear(), new coordsList(), new coordsSend(), new coordsSet(),
+                new coordsTeleport(), new coordsTrack());
         List<SubCommand> death = Arrays.asList(new deathKDR(), new deathKills(), new deathNonPlayer(), new deathPlayer(), new deathTotal());
 
         CMD_CATEGORIES = Map.of(
@@ -74,10 +76,6 @@ public class CommandManager implements TabExecutor {
         }
 
         if (args.length > 0) {
-            if (cmd.getName().equals("coords") && args[0].equalsIgnoreCase("teleport")) {
-                coordsTeleport.perform(player, args);
-                return true;
-            }
             for (SubCommand subcommand : getSubcommands(cmd.getName())) {
                 if (args[0].equalsIgnoreCase(subcommand.getName())) {
                     subcommand.perform(player, args);

@@ -63,6 +63,9 @@ welcome:
 # Note 2: /coords list will require this
 lines_per_paginated_chat: 18
 
+# /coords track stops within this many blocks of the destination (positive, includes height).
+coords_tracking_radius: 3.0
+
 # --------------------------------------
 # Gameplay Changes
 # --------------------------------------

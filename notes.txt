@@ -19,8 +19,6 @@ Add "/coords set " + args[1] + " here --force" to documentation
 Add option to detect world for
 /coords send yeet <players>
 
-Add global top scoreboard
-
 Future Features
 1. Create a teleport history for player so they can do /coords back to go back
 2. Cache the results of default worlds in CoordsUtility

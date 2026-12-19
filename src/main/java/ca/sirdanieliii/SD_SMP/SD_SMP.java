@@ -48,6 +48,7 @@ public final class SD_SMP extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        PlayerCache.clear();
         this.getLogger().info("Disabling scoreboards...");
         Scoreboards.disableHealthScoreboard();
         this.getLogger().info("Cancelling tasks...");

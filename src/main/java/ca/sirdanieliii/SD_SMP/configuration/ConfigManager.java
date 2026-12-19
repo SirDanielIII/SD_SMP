@@ -29,6 +29,7 @@ public class ConfigManager {
     public static int welcomeStay;
     public static int welcomeFadeOut;
     public static int linesPerPaginatedChat;
+    public static double coordsTrackingRadius = 3.0;
     public static boolean signColourCodeSupport;
     public static boolean customJoinMessages;
     public static boolean customJoinMessagesSmileyFace;
@@ -101,6 +102,8 @@ public class ConfigManager {
         welcomeFadeOut = config.getConfig().getInt("welcome.fade_out");
 
         linesPerPaginatedChat = config.getConfig().getInt("lines_per_paginated_chat");
+        double radius = config.getConfig().getDouble("coords_tracking_radius");
+        coordsTrackingRadius = Double.isFinite(radius) && radius > 0 ? radius : 3.0;
         signColourCodeSupport = config.getConfig().getBoolean("sign_colour_codes");
 
         pluginName = config.getConfig().getString("name");

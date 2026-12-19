@@ -151,7 +151,12 @@ public final class CoordsUtility {
             }
         }
         World current = player.getWorld();
-        result.sort(Comparator.comparing((Coord coord) -> !current.equals(coord.getWorld())).thenComparing(Coord::getDimension));
+        // Sort the view before pagination. Keep same-name matches together, current world first.
+        result.sort(Comparator.comparing(Coord::getName, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(Coord::getName)
+                .thenComparing(coord -> !current.equals(coord.getWorld()))
+                .thenComparing(Coord::getDimension)
+                .thenComparing(coord -> coord.getWorld().getName(), String.CASE_INSENSITIVE_ORDER));
         return result;
     }
 
@@ -164,7 +169,7 @@ public final class CoordsUtility {
     public static TextComponent getWorldComponent(World world) {
         Dimension dimension = Dimension.getDimensionEnum(world.getEnvironment());
         TextComponent component = new TextComponent(world.getName());
-        component.setColor(net.md_5.bungee.api.ChatColor.getByChar(dimension.getClr().charAt(1)));
+        component.setColor(dimension.getChatColor());
         component.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new Text(translateMsgClr(String.format("&7Dimension: %s\n&8%s",
                 dimension.formattedStr(true, false, true), world.getUID())))));
         return component;
@@ -203,17 +208,19 @@ public final class CoordsUtility {
         List<String> suggestions = new ArrayList<>();
         boolean send = args[0].equalsIgnoreCase("send");
         boolean list = args[0].equalsIgnoreCase("list");
+        boolean track = args[0].equalsIgnoreCase("track");
+        World scope = track ? player.getWorld() : null;
         if (args.length == 2) {
-            suggestions.add(send ? "here" : "all");
-            for (Coord coord : retrieveCoords(config, player, null, null, null)) {
+            suggestions.add(track ? "stop" : send ? "here" : "all");
+            for (Coord coord : retrieveCoords(config, player, scope, null, null)) {
                 String name = coord.getName();
                 if (!isReservedName(name) && name.codePoints().noneMatch(Character::isWhitespace)) suggestions.add(name);
             }
         } else if (args.length <= 4 && !(send && args[1].equalsIgnoreCase("here"))) {
-            String name = !send && args[1].equalsIgnoreCase("all") ? null : args[1];
+            String name = !send && !track && args[1].equalsIgnoreCase("all") ? null : args[1];
             Dimension dimension = args.length == 4 ? Dimension.getDimensionEnum(args[2]) : null;
             if (args.length == 4 && dimension == null) return suggestions;
-            for (Coord coord : retrieveCoords(config, player, null, dimension, name)) {
+            for (Coord coord : retrieveCoords(config, player, scope, dimension, name)) {
                 suggestions.add(args.length == 3 ? coord.getDimension().toString() : worldArgument(coord.getWorld()));
             }
             if (list) suggestions.add("--SHOWALL");

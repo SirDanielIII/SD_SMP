@@ -54,6 +54,9 @@ All of these are toggleable or editable in `config.yml`:
 /coords send here <players...>
 /coords send <name> [dimension [world]] [--] <players...>
 /coords clear <name|all> [dimension [world]] [--force]
+/coords track <name> [dimension [world]]
+/coords track stop
+/coords teleport [back|forward|page]
 ```
 
 Save your current block with `/coords set base here`. You can also use integers or relative offsets, as in
@@ -73,6 +76,12 @@ same world asks for confirmation. Use `/coords set base here --force` to replace
 | `/coords send base overworld SnowyMountainArena Alex` | Sends the arena's base to Alex. |
 | `/coords clear base` | Deletes a unique match or asks which world to clear it from. |
 | `/coords clear all nether` | Asks before clearing the main Nether. |
+| `/coords track base` | Tracks the base saved in your current world, even when other worlds have a base. |
+| `/coords teleport back` | Returns to the previous position, including your starting point on the first trip. |
+| `/coords teleport forward` | Revisits the next location after going back. |
+
+Saved names are sorted alphabetically across loaded worlds before pagination. Matching names show the
+current world first. Sorting only affects the displayed results and tab completion. It leaves YAML order intact.
 
 Without a dimension, `set` uses your current world. An explicit `overworld`, `nether` or `the_end` selects the
 main world for that dimension unless you also specify a world. Use the world's actual environment, even for
@@ -84,9 +93,30 @@ Unloaded worlds' coordinates stay in the player file and reappear when the world
 When upgrading version 1 player files, locations for a missing main dimension stay under their original keys
 until the dimension is available during a player join or `/smp reload`.
 
+#### Tracking
+
+`/coords track base` shows the name, position, world and coloured dimension above your hearts. A short
+trail of blue particles points toward the destination, fades and repeats. Only you see the trail.
+Tracking and its tab suggestions are limited to your current world.
+
+Tracking ends when you reach the destination, run `/coords track stop`, change worlds or disconnect. To change targets,
+track another saved name. Tracking uses the position at the time you start. To track a coordinate named
+`stop`, include its dimension, as in `/coords track stop overworld`. The server setting
+`coords_tracking_radius` defaults to 3 blocks, includes vertical distance and applies to active trackers
+on `/smp reload`. Invalid or nonpositive values use the default.
+
+#### Teleport history
+
 Players with `sd_smp.coords.teleport` can click the numbers in chat to teleport to the displayed block.
 This uses the exact saved position, so check the destination for hazards first. Links are personal and
 expire on disconnect or after 256 newer links.
+
+`/coords teleport` shows the last 100 positions from successful coordinate teleports in this session,
+newest first. The arrow marks your current history entry. Click a row to jump there or use
+`/coords teleport back` and `/coords teleport forward`. If you walk between teleports, your departure
+point is included too. A new trip from a coordinate link clears any forward history. A cancelled or failed
+teleport leaves the history unchanged. Tracking, history and links stay in memory until you disconnect
+or the plugin shuts down.
 
 ### `/death`  — Player Death & Kill Statistics
 
@@ -236,6 +266,9 @@ welcome:
 # Note 2: /coords list will require this
 lines_per_paginated_chat: 18
 
+# /coords track stops within this many blocks of the destination (positive, includes height).
+coords_tracking_radius: 3.0
+
 # --------------------------------------
 # Gameplay Changes
 # --------------------------------------
@@ -344,7 +377,8 @@ coordinates: [ ]
 | `sd_smp.coords.list`     | `/coords list`               | `true`  |
 | `sd_smp.coords.clear`    | `/coords clear`              | `true`  |
 | `sd_smp.coords.send`     | `/coords send`               | `true`  |
-| `sd_smp.coords.teleport` | Click-to-teleport permission | `op`    |
+| `sd_smp.coords.teleport` | Chat teleports and history   | `op`    |
+| `sd_smp.coords.track`    | Track a saved coordinate     | `true`  |
 | `sd_smp.death.*`         | All death commands           | `true`  |
 | `sd_smp.death.kdr`       | `/death kdr`                 | `true`  |
 | `sd_smp.death.kills`     | `/death kills`               | `true`  |

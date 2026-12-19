@@ -30,7 +30,7 @@ public class coordsList extends SubCommand {
 
     @Override
     public String getDescription() {
-        return "Lists saved coordinates, current world first";
+        return "Lists saved coordinates alphabetically, current world first for matching names";
     }
 
     @Override

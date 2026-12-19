@@ -105,6 +105,21 @@ class ConfigMigrationTest {
     }
 
     @Test
+    void trackingRadiusIsAServerSettingAndReloadsWithoutAMigration() throws Exception {
+        Path main = folder.resolve("config.yml");
+        Files.writeString(main, "config-version: 2\n");
+        assertTrue(ConfigManager.reloadConfigs());
+        assertEquals(3.0, read(main).getDouble("coords_tracking_radius"));
+        assertTrue(ConfigManager.generalMsgs.containsKey("coords_track"));
+        assertTrue(ConfigManager.generalMsgs.containsKey("coords_teleport"));
+        for (String value : List.of("1.75", "0", "-1", ".NaN", ".inf", "oops")) {
+            Files.writeString(main, "config-version: 2\ncoords_tracking_radius: " + value + "\n");
+            assertTrue(ConfigManager.reloadConfigs());
+            assertEquals(value.equals("1.75") ? 1.75 : 3.0, ConfigManager.coordsTrackingRadius);
+        }
+    }
+
+    @Test
     void restoresNestedDefaultsAndRepairsPreviousMigrationOnReload() throws Exception {
         Path main = folder.resolve("config.yml");
         Files.writeString(main, """

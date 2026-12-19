@@ -1,6 +1,7 @@
 package ca.sirdanieliii.SD_SMP.coords;
 
 import ca.sirdanieliii.SD_SMP.utilities.Utilities;
+import net.md_5.bungee.api.ChatColor;
 import org.bukkit.World;
 import org.jetbrains.annotations.Nullable;
 
@@ -62,6 +63,10 @@ public enum Dimension {
 
     public String getClr() {
         return this.color;
+    }
+
+    public ChatColor getChatColor() {
+        return ChatColor.getByChar(Character.toLowerCase(color.charAt(1)));
     }
 
     public boolean equals(String environment) {

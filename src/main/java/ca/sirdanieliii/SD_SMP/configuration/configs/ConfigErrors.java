@@ -16,7 +16,7 @@ public class ConfigErrors extends ConfigYML {
             getConfig().set("special_characters", defaults.getString("special_characters"));
         }
         // The protected command syntax follows the installed plugin version.
-        for (String key : List.of("coords_set", "coords_list", "coords_clear", "coords_send")) {
+        for (String key : List.of("coords_set", "coords_list", "coords_clear", "coords_send", "coords_teleport", "coords_track")) {
             getConfig().set(key, defaults.getString(key));
         }
     }
