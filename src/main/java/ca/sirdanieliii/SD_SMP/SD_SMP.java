@@ -25,7 +25,11 @@ public final class SD_SMP extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        ConfigManager.reloadConfigs();
+        if (!ConfigManager.reloadConfigs()) {
+            getLogger().severe("Unable to load the configuration. Check the errors above before enabling SD_SMP.");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
         getServer().getPluginManager().registerEvents(new Events(), this);
         ItemManager.init();
         // Custom Commands
@@ -36,6 +40,8 @@ public final class SD_SMP extends JavaPlugin {
         Objects.requireNonNull(getCommand("wand")).setExecutor(new Wand());
         if (ConfigManager.healthUnderName) {
             Scoreboards.reloadHealthScoreboard();
+        } else {
+            Scoreboards.disableHealthScoreboard();
         }
         this.getLogger().info(String.format("Version %s has finished loading", this.getDescription().getVersion()));
     }

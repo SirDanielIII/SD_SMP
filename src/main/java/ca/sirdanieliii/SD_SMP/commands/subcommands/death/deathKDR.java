@@ -47,7 +47,7 @@ public class deathKDR extends SubCommand {
             else kd = kills / death_by_player;
             // Display K/D
             if (kd < 0.5) player.sendMessage(Utilities.translateMsgClr(CommandManager.cmdHeader("death") + "&FYour K/D ratio is &C" + String.format("%.2f", kd)));
-            else if (kd > 0.5 && kd < 1.0) player.sendMessage(Utilities.translateMsgClr(CommandManager.cmdHeader("death") + "&FYour K/D ratio is &E" + String.format("%.2f", kd)));
+            else if (kd < 1.0) player.sendMessage(Utilities.translateMsgClr(CommandManager.cmdHeader("death") + "&FYour K/D ratio is &E" + String.format("%.2f", kd)));
             else if (kd >= 1.0) player.sendMessage(Utilities.translateMsgClr(CommandManager.cmdHeader("death") + "&FYour K/D ratio is &A" + String.format("%.2f", kd)));
         }
         return true;

@@ -1,5 +1,7 @@
 package ca.sirdanieliii.SD_SMP.events;
 
+import ca.sirdanieliii.SD_SMP.SD_SMP;
+import ca.sirdanieliii.SD_SMP.commands.subcommands.coords.coordsTeleport;
 import ca.sirdanieliii.SD_SMP.configuration.ConfigManager;
 import ca.sirdanieliii.SD_SMP.configuration.configs.ConfigPlayer;
 import ca.sirdanieliii.SD_SMP.items.ItemManager;
@@ -13,6 +15,8 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.SignChangeEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.entity.EntityToggleGlideEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.PrepareSmithingEvent;
@@ -23,14 +27,19 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 
 import static ca.sirdanieliii.SD_SMP.configuration.ConfigManager.signColourCodeSupport;
 import static ca.sirdanieliii.SD_SMP.configuration.configs.ConfigPlayer.correctDeathValues;
 import static ca.sirdanieliii.SD_SMP.utilities.Utilities.translateMsgClr;
 
 public class Events implements Listener {
+    private static final Set<UUID> wandSmites = new HashSet<>();
+
     @EventHandler
     //Player Join Message
     public static void onPlayerJoin(PlayerJoinEvent event) {
@@ -54,11 +63,11 @@ public class Events implements Listener {
     //Player Quit Message
     public static void onPlayerQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
+        coordsTeleport.clearClicks(player);
         if (ConfigManager.customQuitMessages) {
             String message = Utilities.randomMsgFromLst(ConfigManager.quitMessages);
             event.setQuitMessage(translateMsgClr(ConfigManager.customQuitMessagesClr + player.getName() + " " + message));
         }
-        // Cancel player scoreboard to avoid errors when quitting the server
         Scoreboards.clearPlayerHealthObjective(player);
     }
 
@@ -74,30 +83,37 @@ public class Events implements Listener {
         }
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public static void onWandDeath(PlayerDeathEvent event) {
+        Player player = event.getEntity();
+        if (wandSmites.contains(player.getUniqueId())) {
+            event.setDeathMessage("God looked upon " + player.getName() + " and said, 'aw hell naw.'");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public static void onPlayerDeathEvent(PlayerDeathEvent event) {
         Player player = event.getEntity();
         Player killer = player.getKiller();
-        int deathsOther;
-        ConfigPlayer config = new ConfigPlayer(player);
-        if (killer != null) {
-            // Add to death count (Player)
-            deathsOther = config.getConfig().getInt("death_by_player") + 1;
-            config.getConfig().set("death_by_player", deathsOther);
-            config.save();
-            // Add to kill count (Killer)
-            config = new ConfigPlayer(player);
-            double kills = config.getConfig().getInt("kills") + 1;
-            config.getConfig().set("kills", kills);
-            config.save();
-            // Lightning strike on player death
+        if (killer != null && !killer.equals(player) && !wandSmites.contains(player.getUniqueId())) {
+            ConfigPlayer victim = new ConfigPlayer(player);
+            victim.getConfig().set("death_by_player", victim.getConfig().getInt("death_by_player") + 1);
+            victim.save();
+
+            ConfigPlayer attacker = new ConfigPlayer(killer);
+            attacker.getConfig().set("kills", attacker.getConfig().getInt("kills") + 1);
+            attacker.save();
             if (ConfigManager.lightningOnPlayerKill) {
                 player.getWorld().strikeLightningEffect(player.getLocation());
             }
-        } else {
+        }
+
+        // Bukkit increments DEATHS after this event. Reopen the file to keep intervening changes.
+        Bukkit.getScheduler().runTask(SD_SMP.getThisPlugin(), () -> {
+            ConfigPlayer config = new ConfigPlayer(player);
             correctDeathValues(config, player);
             config.save();
-        }
+        });
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -124,7 +140,7 @@ public class Events implements Listener {
     public static void disableNetheriteMining(BlockBreakEvent event) {
         if (ConfigManager.disableMiningNetherite && !event.getPlayer().getGameMode().equals(GameMode.CREATIVE) && event.getBlock().getType().equals(Material.ANCIENT_DEBRIS)) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage(ConfigManager.errorMessage("disable_smithing_table"));
+            event.getPlayer().sendMessage(ConfigManager.errorMessage("disable_mining_netherite"));
         }
     }
 
@@ -200,11 +216,34 @@ public class Events implements Listener {
     }
 
 
+    private static void smiteWandUser(Player player) {
+        UUID id = player.getUniqueId();
+        if (player.isDead() || !wandSmites.add(id)) return;
+
+        try {
+            // Keep the strike local to the wielder. Setting health fires PlayerDeathEvent synchronously.
+            player.getWorld().strikeLightningEffect(player.getLocation());
+            player.setHealth(0);
+        } finally {
+            wandSmites.remove(id);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public static void onWandHit(EntityDamageByEntityEvent event) {
+        if (event.getCause() != DamageCause.ENTITY_ATTACK && event.getCause() != DamageCause.ENTITY_SWEEP_ATTACK) return;
+        if (event.getDamager() instanceof Player player && !player.hasPermission("sd_smp.god.wand")
+                && player.getInventory().getItemInMainHand().isSimilar(ItemManager.wand)) {
+            event.setCancelled(true);
+            smiteWandUser(player);
+        }
+    }
+
     @EventHandler
     public static void powers(PlayerInteractEvent event) { // Wand Powers
         EquipmentSlot hand = event.getHand();
         ItemStack item = event.getItem();
-        if (item == null) {
+        if (item == null || event.getAction() == Action.PHYSICAL) {
             return;
         }
         if (!(item.isSimilar(ItemManager.wand)) || !(Objects.equals(hand, EquipmentSlot.HAND))) {
@@ -212,6 +251,11 @@ public class Events implements Listener {
         }
 
         Player player = event.getPlayer();
+        if (!player.hasPermission("sd_smp.god.wand")) {
+            event.setCancelled(true);
+            smiteWandUser(player);
+            return;
+        }
 
         if (event.getAction() == Action.LEFT_CLICK_AIR) {
             try {

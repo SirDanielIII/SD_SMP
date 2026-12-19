@@ -38,7 +38,7 @@ public class deathKills extends SubCommand {
         }
         ConfigPlayer config = new ConfigPlayer(player);
         double kills = config.getConfig().getDouble("kills");
-        if (kills == 0.0) player.sendMessage(Utilities.translateMsgClr(CommandManager.cmdHeader("death") + "&7You have never been killed anybody before :O"));
+        if (kills == 0.0) player.sendMessage(Utilities.translateMsgClr(CommandManager.cmdHeader("death") + "&7You have not killed anybody yet :O"));
         else {
             if (kills == 1.0)
                 player.sendMessage(Utilities.translateMsgClr(CommandManager.cmdHeader("death") + "&FYou have " + Utilities.randomMsgFromLst(ConfigManager.describeKill) + " &A" + (int) kills + " person!"));

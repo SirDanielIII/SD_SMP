@@ -2,13 +2,12 @@ package ca.sirdanieliii.SD_SMP.utilities;
 
 import ca.sirdanieliii.SD_SMP.configuration.ConfigManager;
 import net.md_5.bungee.api.ChatColor;
-import net.md_5.bungee.api.ChatMessageType;
 import net.md_5.bungee.api.chat.ClickEvent;
 import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.entity.Player;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 public class ChatPaginator {
     private final TextComponent header;
@@ -24,11 +23,21 @@ public class ChatPaginator {
      * @param page page number, with 1 being the lowest
      */
     public ChatPaginator(TextComponent name, List<TextComponent> data, int page, ChatColor colour) {
+        this(name, data, page, colour, Function.identity());
+    }
+
+    public <T> ChatPaginator(TextComponent name, List<T> data, int page, ChatColor colour, Function<T, TextComponent> render) {
         this.header = Utilities.replaceStr("━━━━━━━━━━━━ ║ {name} ║ ━━━━━━━━━━━━", "{name}", name);
         footer = Utilities.translateMsgClrComponent("&F━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
         this.page = page;
-        this.dataInPage = getDataInPage(data);
-        totalPages = data.size();
+        int pageSize = Math.max(1, ConfigManager.linesPerPaginatedChat);
+        totalPages = data.isEmpty() ? 0 : 1 + (data.size() - 1) / pageSize;
+        if (page < 1 || page > totalPages) {
+            dataInPage = List.of();
+        } else {
+            int start = (page - 1) * pageSize;
+            dataInPage = data.subList(start, start + Math.min(pageSize, data.size() - start)).stream().map(render).toList();
+        }
         this.colour = colour;
     }
 
@@ -44,7 +53,8 @@ public class ChatPaginator {
      * @param pageNumberClr colour of page description
      */
     public void configureFooter(String leftArrow, String rightArrow, String pageLeftCmd, String pageRightCmd, ChatColor arrowValid, ChatColor arrowInvalid, ChatColor pageNumberClr) {
-        TextComponent component = new TextComponent(colour + "━━━━━━━━━━");
+        TextComponent component = new TextComponent("━━━━━━━━━━");
+        component.setColor(colour);
         TextComponent pageLeft = Utilities.translateMsgClrComponent(leftArrow);
         TextComponent pageRight = Utilities.translateMsgClrComponent(rightArrow);
         if (page > 1) { // Page 1 is the lowest page
@@ -66,44 +76,29 @@ public class ChatPaginator {
 
         footer = new TextComponent(component);
         footer.addExtra(pageLeft);
-        footer.addExtra(Utilities.translateMsgClrComponent(String.format(colour + "Page " + pageNumberClr + "%d" + colour + " of " + pageNumberClr + "%d", page, totalPages)));
+        footer.addExtra("Page ");
+        TextComponent current = new TextComponent(String.valueOf(page));
+        current.setColor(pageNumberClr);
+        footer.addExtra(current);
+        footer.addExtra(" of ");
+        TextComponent total = new TextComponent(String.valueOf(totalPages));
+        total.setColor(pageNumberClr);
+        footer.addExtra(total);
         footer.addExtra(pageRight);
         footer.addExtra(component);
     }
 
     public void sendPaginatedMessage(Player... players) {
         for (Player player : players) {
-            player.spigot().sendMessage(header);
-            if (dataInPage.isEmpty() && page == 0) {
-                player.spigot().sendMessage(ChatMessageType.valueOf("Throw error here"));
-                // throw error
-            } else if (dataInPage.isEmpty()) {
-                // send no coordinates error
-                player.spigot().sendMessage(ChatMessageType.valueOf("&F━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"));
-            } else {
-                for (TextComponent component : dataInPage) {
-                    player.spigot().sendMessage(component);
-                }
-                player.spigot().sendMessage(footer);
+            if (dataInPage.isEmpty()) {
+                player.sendMessage(ConfigManager.errorMessage("invalid_page_number"));
+                continue;
             }
+            player.spigot().sendMessage(header);
+            for (TextComponent component : dataInPage) {
+                player.spigot().sendMessage(component);
+            }
+            player.spigot().sendMessage(footer);
         }
-    }
-
-    /**
-     * Return the paginated data (for the current page)
-     *
-     * @param l list of data to paginate
-     * @return list of data in the current page
-     */
-    private List<TextComponent> getDataInPage(List<TextComponent> l) {
-        List<TextComponent> result = new ArrayList<>();
-
-        int startIndex = ConfigManager.linesPerPaginatedChat * page;
-        int endIndex = Math.min(startIndex + ConfigManager.linesPerPaginatedChat, l.size());
-
-        for (int i = startIndex; i < endIndex; i++) {
-            result.add(l.get(i));
-        }
-        return result;
     }
 }

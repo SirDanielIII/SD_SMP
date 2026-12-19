@@ -1,13 +1,14 @@
 package ca.sirdanieliii.SD_SMP.configuration;
 
-import ca.sirdanieliii.SD_SMP.SD_SMP;
 import ca.sirdanieliii.SD_SMP.configuration.configs.ConfigErrors;
 import ca.sirdanieliii.SD_SMP.configuration.configs.ConfigMain;
 import ca.sirdanieliii.SD_SMP.configuration.configs.ConfigMessages;
 import ca.sirdanieliii.SD_SMP.configuration.configs.ConfigPlayer;
+import ca.sirdanieliii.SD_SMP.coords.CoordsUtility;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -57,42 +58,33 @@ public class ConfigManager {
     public static String errorHeader;
     public static String errorClr;
     public static Map<String, String> generalMsgs = new HashMap<>();
+    private static int failedPlayerConfigs;
 
-    public static void setupPlayerConfig(Player player) {
-        ConfigPlayer configPlayer = new ConfigPlayer("/playerdata/", player.getUniqueId().toString(), "", "default_player_config");
-        if (!configPlayer.update(player)) {
-            SD_SMP.getThisPlugin().getLogger().info(String.format("Unable to update %s", configPlayer.getFile().getName()));
-        } else {
-            configPlayer.reload();
-            configPlayer.updateValuesOnJoin(player);
-            SD_SMP.getThisPlugin().getLogger().info(String.format("Config for %s has been loaded!", player.getDisplayName()));
-        }
+    public static boolean setupPlayerConfig(Player player) {
+        return new ConfigPlayer(player).update();
     }
 
-    public static void reloadConfigs() {
-        ConfigMain config = new ConfigMain("", "config", "", "config");
-        ConfigErrors errorMsgs = new ConfigErrors("", "error_messages", "", "error_messages");
-        ConfigMessages customMsgs = new ConfigMessages("", "messages", "", "messages");
+    public static int getFailedPlayerConfigs() {
+        return failedPlayerConfigs;
+    }
 
-        config.reload();
-        errorMsgs.reload();
-        customMsgs.reload();
-
-        updateConfigs(config, errorMsgs, customMsgs);
-
-        Bukkit.getOnlinePlayers().forEach(ConfigManager::setupPlayerConfig);
+    public static boolean reloadConfigs() {
+        failedPlayerConfigs = 0;
+        ConfigMain config = new ConfigMain();
+        ConfigErrors errorMsgs = new ConfigErrors();
+        if (!config.update() || !errorMsgs.update()) return false;
+        // The v1 upgrade may have just created messages.yml. Read it after that succeeds.
+        ConfigMessages customMsgs = new ConfigMessages();
+        if (!customMsgs.update()) return false;
 
         loadConfigValues(config);
         loadErrorMessages(errorMsgs);
         loadCustomMessages(customMsgs);
-    }
-
-    private static void updateConfigs(ConfigYML... configs) {
-        for (ConfigYML config : configs) {
-            if (!config.update()) {
-                SD_SMP.getThisPlugin().getLogger().severe(String.format("Unable to update %s! Problems may occur", config.getFile().getName()));
-            }
+        CoordsUtility.loadMainWorldName(Path.of("server.properties"));
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (!setupPlayerConfig(player)) failedPlayerConfigs++;
         }
+        return true;
     }
 
     private static void loadConfigValues(ConfigMain config) {
@@ -100,6 +92,7 @@ public class ConfigManager {
         motd[1] = config.getConfig().getString("motd.line_2");
         motdEnable = config.getConfig().getBoolean("motd.enabled");
 
+        welcome.clear();
         welcome.add(config.getConfig().getString("welcome.title"));
         welcome.add(config.getConfig().getString("welcome.subtitle"));
         welcomeEnable = config.getConfig().getBoolean("welcome.enabled");
@@ -136,24 +129,25 @@ public class ConfigManager {
 
         healthUnderName = config.getConfig().getBoolean("health_under_name.enabled");
         healthUnderNameText = config.getConfig().getString("health_under_name.text_after_health");
-        healthUnderNameUpdate = config.getConfig().getInt("health_under_name.text.update_interval");
+        healthUnderNameUpdate = config.getConfig().getInt("health_under_name.update_interval");
     }
 
     private static void loadErrorMessages(ConfigErrors errorMsgs) {
         errorHeader = errorMsgs.getConfig().getString("error_header");
         errorClr = errorMsgs.getConfig().getString("error_clr");
 
+        generalMsgs.clear();
         for (String key : errorMsgs.getConfig().getKeys(false)) {
             generalMsgs.put(key, errorMsgs.getConfig().getString(key));
         }
     }
 
     private static void loadCustomMessages(ConfigMessages customMsgs) {
-        joinMessages = customMsgs.getConfig().getStringList("join_messages");
-        quitMessages = customMsgs.getConfig().getStringList("quit_messages");
-        sleepMessages = customMsgs.getConfig().getStringList("sleep_messages");
-        describeKill = customMsgs.getConfig().getStringList("describe_kill");
-        describeDeath = customMsgs.getConfig().getStringList("describe_death");
+        joinMessages = customMsgs.getMessages("join_messages");
+        quitMessages = customMsgs.getMessages("quit_messages");
+        sleepMessages = customMsgs.getMessages("sleep_messages");
+        describeKill = customMsgs.getMessages("describe_kill");
+        describeDeath = customMsgs.getMessages("describe_death");
     }
 
     public static String errorMessage(String error) {

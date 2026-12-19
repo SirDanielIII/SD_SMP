@@ -6,9 +6,9 @@ import java.io.File;
 
 public interface Config {
     /**
-     * Saves the YAML file
+     * @return true only if the YAML file was saved
      */
-    void save();
+    boolean save();
 
     /**
      * Reloads the file
@@ -37,13 +37,6 @@ public interface Config {
     int getVersion();
 
     /**
-     * Updates the version number in the file
-     *
-     * @param version integer
-     */
-    void updateVersion(int version);
-
-    /**
      * Deletes a key in the YAML file
      *
      * @param path location of the key to delete
@@ -58,7 +51,7 @@ public interface Config {
     boolean delete();
 
     /**
-     * Override method to handle updating data
+     * Apply all pending version steps and fill missing defaults.
      */
     boolean update();
 }

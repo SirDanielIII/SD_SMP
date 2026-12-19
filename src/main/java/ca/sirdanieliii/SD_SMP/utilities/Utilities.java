@@ -5,14 +5,12 @@ import net.md_5.bungee.api.chat.ComponentBuilder;
 import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.configuration.serialization.ConfigurationSerialization;
 import org.bukkit.entity.Player;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
-import static java.lang.Character.isAlphabetic;
 
 public class Utilities {
     /**
@@ -235,17 +233,13 @@ public class Utilities {
         return new TextComponent(builder.create());
     }
 
-    @Nullable
-    public static String cleanStrForYMLKey(String arg) {
-        if (arg == null) return null;
-        StringBuilder finalStr = new StringBuilder();
-        for (Character c : arg.toCharArray()) {
-            if (isAlphabetic(c) || Arrays.asList('_', '-', '\'').contains(c) || Character.isDigit(c)) {
-                finalStr.append(c);
-            }
-        }
-        if (!finalStr.isEmpty()) return finalStr.toString();
-        else return null;
+    /** A single Bukkit path segment. Let the YAML writer quote punctuation when necessary. */
+    public static boolean isValidYMLKey(String key) {
+        if (key == null || key.isBlank() || key.contains(".")) return false;
+        // Bukkit interprets a map containing this key as a serialized object.
+        if (key.equals(ConfigurationSerialization.SERIALIZED_TYPE_KEY)) return false;
+        return key.codePoints().noneMatch(c -> Character.isISOControl(c) || Character.getType(c) == Character.SURROGATE
+                || c == 0xFFFE || c == 0xFFFF);
     }
 
     public static boolean isStringNumber(String str) {

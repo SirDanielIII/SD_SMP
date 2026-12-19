@@ -5,13 +5,10 @@ player death/kill statistics.
 
 ### 🧪 Version Compatibility
 
-**Tested Minecraft Versions:**
-
-```
-1.16.5 → 1.21.5
-```
-
-✅ Compatible with **Spigot**, **Paper**, and other Spigot-based forks.
+SD_SMP requires **Minecraft 1.18 or newer** and **Java 17 or newer**.
+Use the Java version required by your server if it needs a newer runtime.
+The plugin targets the Spigot 1.18 API and runs on compatible Paper servers.
+See the [regression report](SD_SMP-test-report.md) for tested server builds and coverage.
 
 ---
 
@@ -50,18 +47,46 @@ All of these are toggleable or editable in `config.yml`:
 ### `/coords`  — Coordinate Management System
 
 ```txt
-/coords set <name> [X Y Z] [dimension]
-    → Save a coordinate  
-    
-/coords list [name|all] [dimension]
-    → List saved coords  
-    
-/coords clear [name|all] [dimension]
-    → Clear saved coords  
-    
-/coords send <here [players] | <name> [players]>
-    → Send coords to other players  
+/coords set <name> here [--force]
+/coords set <name> <x> <y> <z> [dimension [world]] [--force]
+/coords list <name|all> [dimension [world]] [page]
+/coords list <name|all> [dimension] --SHOWALL [page]
+/coords send here <players...>
+/coords send <name> [dimension [world]] [--] <players...>
+/coords clear <name|all> [dimension [world]] [--force]
 ```
+
+Save your current block with `/coords set base here`. You can also use integers or relative offsets, as in
+`/coords set entrance ~5 ~ ~-2`. Names are case-sensitive single words. Punctuation is preserved, so
+`Daniel` and `Daniel?` can coexist in the same world. Bukkit treats periods as path separators and the
+exact key `==` as a serialization marker. Both are rejected, as are blank names and control characters.
+The names `all`, `here` and names starting with `--` are reserved. Saving the same name in the
+same world asks for confirmation. Use `/coords set base here --force` to replace it directly.
+
+| Example | Result |
+| --- | --- |
+| `/coords list base` | Shows every loaded world with a matching name, current world first. |
+| `/coords list all overworld` | Lists the main overworld only. |
+| `/coords list all overworld --SHOWALL 2` | Shows page 2 across all loaded overworlds. Page numbers start at 1. |
+| `/coords set base 10 64 -5 overworld SnowyMountainArena` | Saves in a specific world, even when you're elsewhere. |
+| `/coords send base Alex Sam` | Sends a unique match or asks you to choose between worlds. |
+| `/coords send base overworld SnowyMountainArena Alex` | Sends the arena's base to Alex. |
+| `/coords clear base` | Deletes a unique match or asks which world to clear it from. |
+| `/coords clear all nether` | Asks before clearing the main Nether. |
+
+Without a dimension, `set` uses your current world. An explicit `overworld`, `nether` or `the_end` selects the
+main world for that dimension unless you also specify a world. Use the world's actual environment, even for
+Multiverse worlds. Use Tab to complete a world name or its UUID. Put `--` before recipients if a player shares
+a dimension or world name, as in `/coords send base overworld -- Alex`.
+
+`/coords clear all` affects all **loaded** worlds. Adding `--force` skips bulk confirmation.
+Unloaded worlds' coordinates stay in the player file and reappear when the world loads with the same UUID.
+When upgrading version 1 player files, locations for a missing main dimension stay under their original keys
+until the dimension is available during a player join or `/smp reload`.
+
+Players with `sd_smp.coords.teleport` can click the numbers in chat to teleport to the displayed block.
+This uses the exact saved position, so check the destination for hazards first. Links are personal and
+expire on disconnect or after 256 newer links.
 
 ### `/death`  — Player Death & Kill Statistics
 
@@ -86,9 +111,59 @@ All of these are toggleable or editable in `config.yml`:
 /wand → Summon a powerful wand (one-tap, explosions, etc.)  
 ```
 
+Without `sd_smp.god.wand`, running `/wand` gives a permission error. If you already have a wand
+and use it without permission, clicking with it in your main hand or hitting an entity instantly
+kills you in a flash of lightning. The global death message reads “God looked upon [player_name]
+and said, 'aw hell naw.'”
+
+If your inventory is full, make room and run the command again.
+
 ---
 
 ## ⚙️ Configuration
+
+### Upgrading from v1.1
+
+SD_SMP upgrades the server files on startup or `/smp reload`. Player files upgrade when the player
+joins or is online during a reload. A version upgrade keeps the original beside the new file as
+`config-old.yml` or `<uuid>-old.yml`. Existing backups are numbered separately. Keep a full backup of
+the plugin data folder before upgrading.
+
+If a player file fails to load, `/smp reload` reports how many files failed. Valid settings
+and the other players' files still load. Check the server log for the affected files.
+
+- Legacy MOTD and welcome text use `&` colour codes. Custom message lists move to `messages.yml`.
+  Existing lists in that file take precedence. Empty lists use built-in messages at runtime.
+- Bukkit supplies the lifetime death total. If it is lower than the saved PvP count, the PvP count
+  is capped at the total. Remaining deaths count as non-player deaths.
+- Coordinates migrate when the main world for their dimension is available. Valid keys keep their
+  original spelling and punctuation. If the destination already contains the exact name, the incoming
+  entry gets the first free suffix starting with `_2`. Renames appear in the server log.
+  Legacy names with spaces or reserved words still appear in `/coords list all`, but some cannot
+  be targeted individually with the single-word command syntax.
+- Unchanged files keep their formatting. Rewriting YAML may drop inline comments.
+
+### Adding a config migration
+
+For a new setting, add its default to the appropriate file in `src/main/resources`. The next reload
+fills missing keys recursively. Existing values, including `false`, `0` and empty strings, stay intact.
+
+For a rename or format change, increase that file's `config-version` by one. Keep earlier cases in
+the corresponding subclass under `configuration/configs`. For example, a version 2 to 3 rename in
+`ConfigMain.migrate` would add this case before `default`.
+
+```java
+case 2 -> move("welcome.stay", "welcome.duration");
+```
+
+Update the setting's reader in `ConfigManager` and add a regression test in `ConfigMigrationTest`.
+`ConfigYML.update()` runs each step in order, advances the version, calls `normalize`, fills missing
+defaults and saves the result. Keep each step in memory. A missing step or newer version stops the
+upgrade for that file. Use `normalize` for repairs that must run again on subsequent reloads.
+
+Run `mvn clean verify` to test the migration against copies of the v1.1 fixtures and verify the build.
+
+### Settings
 
 The following are the config files, where you can edit the plugin's settings, messages, and error messages!
 
@@ -264,7 +339,7 @@ coordinates: [ ]
 | `sd_smp.ivan.*`          | All Ivan summoning commands  | `op`    |
 | `sd_smp.ivan.dog`        | Summon a dog                 | `op`    |
 | `sd_smp.ivan.donkey`     | Summon a donkey              | `op`    |
-| `sd_smp.coords.*`        | All coords commands          | `true`  |
+| `sd_smp.coords.*`        | All coords commands          | `op`    |
 | `sd_smp.coords.set`      | `/coords set`                | `true`  |
 | `sd_smp.coords.list`     | `/coords list`               | `true`  |
 | `sd_smp.coords.clear`    | `/coords clear`              | `true`  |

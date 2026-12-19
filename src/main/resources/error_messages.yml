@@ -1,10 +1,10 @@
 # --- DO NOT TOUCH THESE ---------------
 config-version: 1
 
-coords_set: "/coords set <name> <here | x y z> <dimension> [world]"
-coords_list: "/coords list <name | all> <dimension> [world]"
-coords_clear: "/coords clear <name | all> <dimension> [world]"
-coords_send: "/coords send <name | here> <dimension | player> <world | players> [players]"
+coords_set: "/coords set <name> <here | x y z [dimension [world]]> [--force]"
+coords_list: "/coords list <name | all> [dimension [world]] [--SHOWALL] [page]"
+coords_clear: "/coords clear <name | all> [dimension [world]] [--force]"
+coords_send: "/coords send <here | name [dimension [world]]> [--] <players...>"
 death_kdr: "/death kdr"
 death_kills: "/death kills"
 death_nonplayer: "/death nonplayer"
@@ -49,7 +49,11 @@ error_header: "&4[&C&L!&R&4]"
 error_clr: "&C"
 
 # Errors for /coords
-special_characters: "Coord name can only have letters, numbers, and _, -, '"
+coords_reserved_name: "Please choose a name other than all, here or names starting with --."
+coords_choose_world: "More than one world has a coordinate named {coord_name}. Choose a world:"
+coords_expired: "That teleport link is invalid or expired. Request the coordinate again."
+coords_teleport_failed: "Unable to teleport to that location."
+special_characters: "Use a single word without periods or control characters. The name == is reserved by Bukkit."
 coord_str_not_int: "[x y z] coordinates must be integer, not string"
 invalid_xyz: "[x y z] coordinates are incomplete or invalid"
 no_args_to_set_coord: "Missing coordinates [x y z]"
@@ -79,6 +83,7 @@ invalid_page_number: "Invalid page number!"
 # General Errors
 player_only: "Sorry, but only players can use this command!"
 permission: "You do not have permission to do that!"
+wand_inventory_full: "Your inventory is full. Make room for the wand and try again."
 disable_nether_portal: "&4&LYOU SHALL NOT PASS!!!"
 disable_end_portal: "&4&LYOU SHALL NOT PASS!!!"
 disable_mining_netherite: "I didn't give you consent to touch me!"

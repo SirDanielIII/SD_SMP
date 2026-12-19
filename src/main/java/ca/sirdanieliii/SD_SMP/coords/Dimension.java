@@ -4,6 +4,7 @@ import ca.sirdanieliii.SD_SMP.utilities.Utilities;
 import org.bukkit.World;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -37,7 +38,7 @@ public enum Dimension {
 
     @Nullable
     public static Dimension getDimensionEnum(String name) {
-        return switch (name.toLowerCase()) {
+        return switch (name.toLowerCase(Locale.ROOT)) {
             case "overworld" -> Dimension.OVERWORLD;
             case "nether" -> Dimension.NETHER;
             case "the_end" -> Dimension.THE_END;
@@ -48,7 +49,7 @@ public enum Dimension {
 
     @Override
     public String toString() {
-        return this.name().toLowerCase();
+        return this.name().toLowerCase(Locale.ROOT);
     }
 
     public String formattedStr(boolean colour, boolean bold, boolean titleCase) {

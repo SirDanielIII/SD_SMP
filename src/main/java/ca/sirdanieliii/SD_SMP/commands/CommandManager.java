@@ -4,6 +4,7 @@ import ca.sirdanieliii.SD_SMP.commands.subcommands.coords.coordsClear;
 import ca.sirdanieliii.SD_SMP.commands.subcommands.coords.coordsList;
 import ca.sirdanieliii.SD_SMP.commands.subcommands.coords.coordsSend;
 import ca.sirdanieliii.SD_SMP.commands.subcommands.coords.coordsSet;
+import ca.sirdanieliii.SD_SMP.commands.subcommands.coords.coordsTeleport;
 import ca.sirdanieliii.SD_SMP.commands.subcommands.death.*;
 import ca.sirdanieliii.SD_SMP.commands.subcommands.ivan.ivanDog;
 import ca.sirdanieliii.SD_SMP.commands.subcommands.ivan.ivanDonkey;
@@ -73,6 +74,10 @@ public class CommandManager implements TabExecutor {
         }
 
         if (args.length > 0) {
+            if (cmd.getName().equals("coords") && args[0].equalsIgnoreCase("teleport")) {
+                coordsTeleport.perform(player, args);
+                return true;
+            }
             for (SubCommand subcommand : getSubcommands(cmd.getName())) {
                 if (args[0].equalsIgnoreCase(subcommand.getName())) {
                     subcommand.perform(player, args);
@@ -86,18 +91,26 @@ public class CommandManager implements TabExecutor {
 
     @Override
     public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command cmd, @NotNull String alias, String[] args) {
+        if (!(sender instanceof Player player)) return List.of();
+        boolean coords = cmd.getName().equals("coords");
         if (args.length == 1) {
             List<String> subcommandArgs = new ArrayList<>();
-            getSubcommands(cmd.getName()).forEach(subcommand -> subcommandArgs.add(subcommand.getName()));
+            for (SubCommand subcommand : getSubcommands(cmd.getName())) {
+                String name = subcommand.getName();
+                if (!coords || (player.hasPermission("sd_smp.coords." + name) && name.startsWith(args[0].toLowerCase(Locale.ROOT)))) {
+                    subcommandArgs.add(name);
+                }
+            }
             return subcommandArgs;
         } else if (args.length >= 2) {
             for (SubCommand subcommand : getSubcommands(cmd.getName())) {
                 if (args[0].equalsIgnoreCase(subcommand.getName())) {
-                    return subcommand.getSubcommandArgs((Player) sender, args);
+                    if (coords && !player.hasPermission("sd_smp.coords." + subcommand.getName())) return List.of();
+                    return subcommand.getSubcommandArgs(player, args);
                 }
             }
         }
-        return null;
+        return coords ? List.of() : null;
     }
 
     private void displaySubCommands(Player player, String cmd) {

@@ -30,15 +30,24 @@ public class SMP implements TabExecutor {
                         return false;
                     }
                 }
-                ConfigManager.reloadConfigs(); // Reload Configs
+                if (!ConfigManager.reloadConfigs()) {
+                    sender.sendMessage(ChatColor.RED + "Config reload failed. Check the server log. Previous settings are still active.");
+                    return true;
+                }
                 // Reload scoreboard if enabled, disable it otherwise
                 if (ConfigManager.healthUnderName) Scoreboards.reloadHealthScoreboard();
                 else Scoreboards.disableHealthScoreboard();
+                int failed = ConfigManager.getFailedPlayerConfigs();
+                if (failed > 0) {
+                    sender.sendMessage(ChatColor.YELLOW + "Settings applied, but " + failed
+                            + (failed == 1 ? " player file" : " player files") + " failed to load. Check the server log.");
+                    return true;
+                }
                 // Return Messages
                 sender.sendMessage(translateMsgClr(ConfigManager.cmdHeader + " &EAll configs, settings and tasks have been reloaded!"));
                 if (sender instanceof Player) {
                     SD_SMP.getThisPlugin().getLogger().info(
-                            sender.getName() + "has reloaded the " + ChatColor.stripColor(translateMsgClr(ConfigManager.pluginName)) + " plugin!");
+                            sender.getName() + " has reloaded the " + ChatColor.stripColor(translateMsgClr(ConfigManager.pluginName)) + " plugin!");
                 }
                 return true;
             }

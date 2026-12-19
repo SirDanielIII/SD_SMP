@@ -27,16 +27,23 @@ public class Wand implements CommandExecutor {
     }
 
 
+    @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command cmd, @NotNull String label, @NotNull String[] args) {
-        Player player = (Player) sender;
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(errorMessage("player_only"));
+            return true;
+        }
         if (!(player.hasPermission("sd_smp.god.wand"))) {
             player.sendMessage(errorMessage("permission"));
             return false;
         }
         if (cmd.getName().equalsIgnoreCase("wand")) {
+            if (!player.getInventory().addItem(ItemManager.wand.clone()).isEmpty()) {
+                player.sendMessage(errorMessage("wand_inventory_full"));
+                return true;
+            }
             Bukkit.broadcastMessage(translateMsgClr("&4&OA Wand of the Gods has been summoned..."));
             for (Player p : Bukkit.getOnlinePlayers()) p.playSound(player.getLocation(), Sound.AMBIENT_CAVE, 15, 25);
-            player.getInventory().addItem(ItemManager.wand);
         }
         return true;
     }

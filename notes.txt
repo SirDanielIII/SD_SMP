@@ -1,7 +1,6 @@
 When updating a version, if an option is missing the entire thing gets dumped onto preexisting values
 When reloading the document, check if things are missing or not and add back the default values
 
-
 Changelog
 - Reworked health scoreboard to be compatible with other scoreboards from other plugins/minigames/pre-existing scoreboards
 
@@ -29,3 +28,4 @@ Future Features
 4. /coords track [coordinate]
 5. /coords pulls up a GUI instead, with the original /coords replaced with /coords help
 6. Put the coord names in alphabetical order so we can utilize binary search (add toggle in config)
+7. Create a player cache that has their config file saved in memory to use whenever

@@ -1,224 +1,62 @@
 package ca.sirdanieliii.SD_SMP.coords;
 
 import ca.sirdanieliii.SD_SMP.configuration.ConfigYML;
+import net.md_5.bungee.api.chat.ClickEvent;
 import net.md_5.bungee.api.chat.HoverEvent;
 import net.md_5.bungee.api.chat.TextComponent;
 import net.md_5.bungee.api.chat.hover.content.Text;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
-import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Objects;
-import java.util.UUID;
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
 
-import static ca.sirdanieliii.SD_SMP.utilities.Utilities.translateMsgClr;
-import static ca.sirdanieliii.SD_SMP.utilities.Utilities.translateMsgClrComponent;
-
+import static ca.sirdanieliii.SD_SMP.configuration.ConfigManager.errorMessage;
+import static ca.sirdanieliii.SD_SMP.utilities.Utilities.*;
 
 public final class CoordsUtility {
+    private static String mainWorldName;
 
-    public static boolean worldValid(String name) {
-        return Bukkit.getWorld(name) != null;
+    // The Bukkit API does not guarantee the order of getWorlds().
+    public static void loadMainWorldName(Path propertiesFile) {
+        Properties properties = new Properties();
+        try (Reader reader = Files.newBufferedReader(propertiesFile)) {
+            properties.load(reader);
+            mainWorldName = properties.getProperty("level-name");
+        } catch (IOException | IllegalArgumentException e) {
+            Bukkit.getLogger().warning(errorMessage("missing_properties_file"));
+            mainWorldName = null;
+        }
     }
 
-    public static boolean worldValid(UUID id) {
-        return Bukkit.getWorld(id) != null;
-    }
-
-    /**
-     * Gets the UUID of a Minecraft world, given world name
-     *
-     * @param name world name
-     * @return uuid of minecraft world
-     */
     @Nullable
-    public static UUID getWorldUid(String name) {
-        UUID id = null;
-        try {
-            id = Objects.requireNonNull(Bukkit.getWorld(name)).getUID();
-        } catch (NullPointerException ignored) {
-        }
-        return id;
-    }
-
-    /**
-     * Gets the name of a Minecraft world, given its UUID
-     *
-     * @param uuid world uuid
-     * @return world name
-     */
-    @Nullable
-    public static String getWorldName(UUID uuid) {
-        String name = null;
-        try {
-            name = Objects.requireNonNull(Bukkit.getWorld(uuid)).getName();
-        } catch (NullPointerException ignored) {
-        }
-        return name;
-    }
-
-    /**
-     * Gets the dimension enum of a Minecraft world, given it UUID
-     *
-     * @param uuid world uuid
-     * @return corresponding enum
-     */
-    @Nullable
-    public static World.Environment getWorldDimension(UUID uuid) {
-        World.Environment env = null;
-        try {
-            env = Objects.requireNonNull(Bukkit.getWorld(uuid)).getEnvironment();
-        } catch (NullPointerException ignored) {
-        }
-        return env;
-    }
-
-    /**
-     * Gets the UUID of the world the player is located in
-     *
-     * @param player minecraft player
-     * @return uuid of minecraft world
-     */
-    public static UUID getPlayerWorldUiD(Player player) {
-        return player.getWorld().getUID();
-    }
-
-    /**
-     * Gets the dimension that the player is located in
-     *
-     * @param player minecraft player
-     * @return dimension of minecraft world
-     */
-    public static World.Environment getPlayerDimension(Player player) {
-        return player.getWorld().getEnvironment();
-    }
-
-    /**
-     * Retrieve's the player's coordinates.
-     *
-     * @param player the player object
-     * @return the player's coordinates (in integers) as an ArrayList
-     */
-    public static ArrayList<Integer> getPlayerCoords(Player player) {
-        return new ArrayList<>(Arrays.asList((int) player.getLocation().getX(), (int) player.getLocation().getY(), (int) player.getLocation().getZ()));
-    }
-
-    /**
-     * Return coordinate of a specified axis (x or y or z).
-     *
-     * @param config player configuration file
-     * @param uid    specified unique ID for world
-     * @param name   name of coordinate
-     * @param axis   axis (x or y or z)
-     * @return coordinate value. Returns 0 if the path is null.
-     */
-    public static int getCoordAxis(FileConfiguration config, UUID uid, String name, String axis) {
-        return config.getInt(String.format("coordinates.%s.coords.%s.%s", uid.toString(), name, axis.toLowerCase()));
-    }
-
-    /**
-     * Return coordinate in a single string value.
-     *
-     * @param config player configuration file
-     * @param uid    specified unique ID for world
-     * @param name   name of coordinate
-     * @return coordinate values as string: X Y Z
-     */
-    public static String getCoordsStr(FileConfiguration config, UUID uid, String name) {
-        return String.format("%d %d %d",
-                getCoordAxis(config, uid, name, "x"),
-                getCoordAxis(config, uid, name, "y"),
-                getCoordAxis(config, uid, name, "z"));
-    }
-
-    /**
-     * @param config player configuration file
-     * @param uid    unique id of world
-     * @param name   name of coordinate
-     * @return true if there already exists a coordinate saved with given name, false otherwise
-     */
-    public static boolean duplicateCoordName(ConfigYML config, UUID uid, String name) {
-        try {
-            return Objects.requireNonNull(config.getConfig().getConfigurationSection(
-                    String.format("coordinates.%s.coords", uid.toString()))).getKeys(false).contains(name);
-        } catch (NullPointerException e) {
-            return false;
-        }
-    }
-
-    public static TextComponent getWorldComponent(UUID id) {
-        TextComponent w = translateMsgClrComponent(Dimension.getDimensionEnum(getWorldDimension(id)).getClr() + getWorldName(id));
-        w.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new Text(translateMsgClr(String.format("&7Dimension: %s\n&8%s",
-                Dimension.getDimensionEnum(getWorldDimension(id)).formattedStr(true, false, true), id.toString())))));
-        return w;
-    }
-
-    /**
-     * Finds the world that contain matching saved coordinate names.
-     *
-     * @param config player configuration file
-     * @param name   name of coordinate
-     * @return list of world UUIDs that contain matching coordinate names
-     */
-    public static ArrayList<String> nameMatchReturnWorld(FileConfiguration config, String name) {
-        ArrayList<String> worlds = new ArrayList<>();
-        try {
-            for (String worldUiD : Objects.requireNonNull(config.getConfigurationSection("coordinates")).getKeys(false))
-                for (String coord_name : Objects.requireNonNull(config.getConfigurationSection(String.format("coordinates.%s.coords", worldUiD))).getKeys(false))
-                    if (Objects.equals(name, coord_name)) worlds.add(worldUiD); // Add world uuid if name matches
-        } catch (NullPointerException ignored) {
-        }
-        return worlds;
-    }
-
-    /**
-     * Adds the configuration for a World into the player's config if it doesn't exist
-     *
-     * @param id     minecraft world id
-     * @param config player configuration file
-     */
-    public static void addNewWorldToPlayerConfig(ConfigYML config, UUID id) {
-        World world = Bukkit.getWorld(id);
-        assert world != null;
-        config.getConfig().set(String.format("coordinates.%s.world_name", id), world.getName());
-        config.getConfig().set(String.format("coordinates.%s.dimension", id), Dimension.getDimensionEnum(world.getEnvironment()).toString());
-        config.getConfig().set(String.format("coordinates.%s.coords", id), new ArrayList<>());
-        config.save();
-    }
-
-    /**
-     * Returns the folder‐name of your main (level-name) world.
-     */
     public static String getMainWorldName() {
-        return Bukkit.getWorlds().get(0).getName();
+        if (mainWorldName != null) return mainWorldName;
+        for (World world : Bukkit.getWorlds()) {
+            if (world.getEnvironment() == World.Environment.NORMAL) return world.getName();
+        }
+        return null;
     }
 
-    /**
-     * Returns the UUID of the world for the given Dimension.
-     * Overworld = no suffix, Nether = "_nether", The End = "_the_end".
-     *
-     * @param dim which dimension
-     * @return the world’s UUID, or null if that world isn’t loaded
-     */
-    public static UUID getMainWorldID(Dimension dim) {
+    @Nullable
+    public static UUID getMainWorldID(Dimension dimension) {
         String base = getMainWorldName();
-        String suffix = switch (dim) {
+        if (base == null || dimension == Dimension.CUSTOM) return null;
+        String suffix = switch (dimension) {
             case NETHER -> "_nether";
             case THE_END -> "_the_end";
             default -> "";
         };
-        World w = Bukkit.getWorld(base + suffix);
-        return (w != null) ? w.getUID() : null;
+        World world = Bukkit.getWorld(base + suffix);
+        return dimension.equals(world) ? world.getUID() : null;
     }
 
-    /**
-     * Get an array of the three default world UUIDs in the order
-     * [OVERWORLD, NETHER, THE_END].  Unloaded dims will be null.
-     */
     public static UUID[] getDefaultWorldIDs() {
         return new UUID[]{
                 getMainWorldID(Dimension.OVERWORLD),
@@ -227,25 +65,159 @@ public final class CoordsUtility {
         };
     }
 
-//    /*
-//    REVIEW THIS LATER - MAY NOT NEED THIS METHOD ANYMORE / MAY REQUIRE ENTIRE RE-WRITE
-//     */
-//
-//    /**
-//     * Loop through all dimensions in a world and check if they have any saved coordinates.
-//     *
-//     * @param config player configuration file
-//     * @param uid    unique id of world
-//     * @return list of worlds & dimensions
-//     */
-//    public static ArrayList<String> returnNonEmptyDimensions(FileConfiguration config, UUID uid) {
-//        ArrayList<String> dimensions = new ArrayList<>();
-//        try {
-//            for (Dimensions dimension : Dimensions.values())
-//                if (config.getSection(String.format("coordinates.%s.%s", uid, dimension.toString())).getRoutesAsStrings(false).size() > 0)
-//                    dimensions.add(dimension.toString());
-//        } catch (NullPointerException ignored) {
-//        }
-//        return dimensions;
-//    }
+    @Nullable
+    private static World getWorldById(String id) {
+        if (id.length() != 36) return null;
+        try {
+            return Bukkit.getWorld(UUID.fromString(id));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    @Nullable
+    public static World findWorld(String argument) {
+        if (argument.length() == 36 && argument.indexOf('-') == 8) return getWorldById(argument);
+        World world = Bukkit.getWorld(argument);
+        if (world != null) return world;
+        for (World loaded : Bukkit.getWorlds()) {
+            if (loaded.getName().equalsIgnoreCase(argument)) return loaded;
+        }
+        return null;
+    }
+
+    /** An explicit dimension without a world selects the server's main world of that dimension. */
+    @Nullable
+    public static World resolveWorld(Player player, Dimension dimension, @Nullable String argument) {
+        if (dimension == null) {
+            player.sendMessage(errorMessage("invalid_dimension"));
+            return null;
+        }
+        if (argument == null) {
+            UUID id = getMainWorldID(dimension);
+            if (id == null) {
+                player.sendMessage(dimension == Dimension.CUSTOM ? errorMessage("custom_dimension_not_linked")
+                        : errorMessage("missing_dimension_in_server").replace("{dimension}", dimension.toString()));
+                return null;
+            }
+            return Bukkit.getWorld(id);
+        }
+        World world = findWorld(argument);
+        if (world == null) {
+            player.sendMessage(errorMessage("invalid_world"));
+            return null;
+        }
+        if (Dimension.getDimensionEnum(world.getEnvironment()) != dimension) {
+            player.sendMessage(errorMessage("invalid_dimension_for_world")
+                    .replace("{world}", world.getName()).replace("{dimension}", dimension.toString()));
+            return null;
+        }
+        return world;
+    }
+
+    /** Never reset existing coordinates when updating the world's metadata. The caller saves once. */
+    public static void addNewWorldToPlayerConfig(ConfigYML config, World world) {
+        String path = "coordinates." + world.getUID();
+        config.getConfig().set(path + ".world_name", world.getName());
+        config.getConfig().set(path + ".dimension", Dimension.getDimensionEnum(world.getEnvironment()).toString());
+        if (!config.getConfig().isConfigurationSection(path + ".coords")) {
+            config.getConfig().createSection(path + ".coords");
+        }
+    }
+
+    /**
+     * Null filters match all loaded worlds, dimensions or names respectively.
+     * Resolve each saved UUID once and look up a requested name directly.
+     */
+    public static List<Coord> retrieveCoords(ConfigYML config, Player player, @Nullable World world,
+                                             @Nullable Dimension dimension, @Nullable String name) {
+        ConfigurationSection root = config.getConfig().getConfigurationSection("coordinates");
+        if (root == null || (name != null && !isValidYMLKey(name))) return List.of();
+
+        List<Coord> result = new ArrayList<>();
+        Set<String> ids = world == null ? root.getKeys(false) : Set.of(world.getUID().toString());
+        for (String id : ids) {
+            World loaded = world == null ? getWorldById(id) : world;
+            if (loaded == null || (dimension != null && Dimension.getDimensionEnum(loaded.getEnvironment()) != dimension)) continue;
+            ConfigurationSection coords = root.getConfigurationSection(id + ".coords");
+            if (coords == null) continue;
+
+            if (name != null) {
+                addCoord(result, player, loaded, coords.getConfigurationSection(name));
+            } else {
+                for (String key : coords.getKeys(false)) {
+                    if (isValidYMLKey(key)) addCoord(result, player, loaded, coords.getConfigurationSection(key));
+                }
+            }
+        }
+        World current = player.getWorld();
+        result.sort(Comparator.comparing((Coord coord) -> !current.equals(coord.getWorld())).thenComparing(Coord::getDimension));
+        return result;
+    }
+
+    private static void addCoord(List<Coord> result, Player player, World world, ConfigurationSection section) {
+        if (section != null && section.isInt("x") && section.isInt("y") && section.isInt("z")) {
+            result.add(new Coord(player, world, section));
+        }
+    }
+
+    public static TextComponent getWorldComponent(World world) {
+        Dimension dimension = Dimension.getDimensionEnum(world.getEnvironment());
+        TextComponent component = new TextComponent(world.getName());
+        component.setColor(net.md_5.bungee.api.ChatColor.getByChar(dimension.getClr().charAt(1)));
+        component.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new Text(translateMsgClr(String.format("&7Dimension: %s\n&8%s",
+                dimension.formattedStr(true, false, true), world.getUID())))));
+        return component;
+    }
+
+    public static void chooseWorld(Player player, List<Coord> matches, String action, String arguments) {
+        player.sendMessage(errorMessage("coords_choose_world").replace("{coord_name}", matches.get(0).getName()));
+        for (Coord coord : matches) {
+            TextComponent choice = translateMsgClrComponent("&E>>> " + action + " &Fin ");
+            choice.addExtra(getWorldComponent(coord.getWorld()));
+            String command = String.format("/coords %s %s %s %s%s", action, coord.getName(),
+                    coord.getDimension(), coord.getWorld().getUID(), arguments);
+            choice.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command));
+            player.spigot().sendMessage(choice);
+        }
+    }
+
+    public static String worldArgument(World world) {
+        String name = world.getName();
+        boolean useId = name.contains(" ") || name.matches("[+-]?[0-9]+") || name.startsWith("--")
+                || (name.length() == 36 && name.indexOf('-') == 8);
+        return useId ? world.getUID().toString() : name;
+    }
+
+    public static List<String> filterSuggestions(Collection<String> suggestions, String[] args) {
+        String current = args[args.length - 1];
+        return suggestions.stream().distinct()
+                .filter(value -> value.regionMatches(true, 0, current, 0, current.length())).toList();
+    }
+
+    public static boolean isReservedName(String name) {
+        return name.equalsIgnoreCase("all") || name.equalsIgnoreCase("here") || name.startsWith("--");
+    }
+
+    public static List<String> savedSuggestions(ConfigYML config, Player player, String[] args) {
+        List<String> suggestions = new ArrayList<>();
+        boolean send = args[0].equalsIgnoreCase("send");
+        boolean list = args[0].equalsIgnoreCase("list");
+        if (args.length == 2) {
+            suggestions.add(send ? "here" : "all");
+            for (Coord coord : retrieveCoords(config, player, null, null, null)) {
+                String name = coord.getName();
+                if (!isReservedName(name) && name.codePoints().noneMatch(Character::isWhitespace)) suggestions.add(name);
+            }
+        } else if (args.length <= 4 && !(send && args[1].equalsIgnoreCase("here"))) {
+            String name = !send && args[1].equalsIgnoreCase("all") ? null : args[1];
+            Dimension dimension = args.length == 4 ? Dimension.getDimensionEnum(args[2]) : null;
+            if (args.length == 4 && dimension == null) return suggestions;
+            for (Coord coord : retrieveCoords(config, player, null, dimension, name)) {
+                suggestions.add(args.length == 3 ? coord.getDimension().toString() : worldArgument(coord.getWorld()));
+            }
+            if (list) suggestions.add("--SHOWALL");
+        }
+        return suggestions;
+    }
 }
