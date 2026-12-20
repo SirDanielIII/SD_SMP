@@ -190,7 +190,7 @@ class GameplayTest {
             when(main.getObjective("sd_smp_health")).thenReturn(health);
             when(separate.getObjective("sd_smp_health")).thenReturn(other);
             tick.getValue().run();
-            when(separate.getObjective("sd_smp_health")).thenReturn(other, null);
+            when(separate.getObjective("sd_smp_health")).thenReturn(other, (Objective) null);
             when(separate.registerNewObjective("sd_smp_health", "dummy", "LIVES")).thenReturn(other);
             ConfigManager.healthUnderNameText = "LIVES";
             Scoreboards.clearPlayerHealthObjective(alex);
