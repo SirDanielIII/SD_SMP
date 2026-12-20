@@ -1,5 +1,6 @@
 package ca.sirdanieliii.SD_SMP;
 
+import ca.sirdanieliii.SD_SMP.coords.CoordActions;
 import ca.sirdanieliii.SD_SMP.coords.CoordTracker;
 import ca.sirdanieliii.SD_SMP.coords.TeleportHistory;
 import org.bukkit.entity.Player;
@@ -13,6 +14,7 @@ public final class PlayerCache {
     private static final Map<UUID, PlayerCache> players = new HashMap<>();
     private final TeleportHistory history = new TeleportHistory();
     private final CoordTracker tracker = new CoordTracker();
+    private final CoordActions coordActions = new CoordActions();
 
     private PlayerCache() {}
 
@@ -36,5 +38,9 @@ public final class PlayerCache {
 
     public CoordTracker getTracker() {
         return tracker;
+    }
+
+    public CoordActions getCoordActions() {
+        return coordActions;
     }
 }

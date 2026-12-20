@@ -1,11 +1,15 @@
 package ca.sirdanieliii.SD_SMP.commands.subcommands.coords;
 
+import ca.sirdanieliii.SD_SMP.PlayerCache;
 import ca.sirdanieliii.SD_SMP.commands.SubCommand;
 import ca.sirdanieliii.SD_SMP.configuration.ConfigManager;
 import ca.sirdanieliii.SD_SMP.configuration.configs.ConfigPlayer;
 import ca.sirdanieliii.SD_SMP.coords.Coord;
+import ca.sirdanieliii.SD_SMP.coords.CoordActions;
+import ca.sirdanieliii.SD_SMP.coords.CoordLocation;
 import ca.sirdanieliii.SD_SMP.coords.CoordsUtility;
 import ca.sirdanieliii.SD_SMP.coords.Dimension;
+import net.md_5.bungee.api.ChatColor;
 import net.md_5.bungee.api.chat.ClickEvent;
 import net.md_5.bungee.api.chat.HoverEvent;
 import net.md_5.bungee.api.chat.TextComponent;
@@ -17,6 +21,7 @@ import java.util.List;
 
 import static ca.sirdanieliii.SD_SMP.commands.CommandManager.cmdHeader;
 import static ca.sirdanieliii.SD_SMP.configuration.ConfigManager.errorMessage;
+import static ca.sirdanieliii.SD_SMP.coords.CoordActions.button;
 import static ca.sirdanieliii.SD_SMP.utilities.Utilities.translateMsgClr;
 import static ca.sirdanieliii.SD_SMP.utilities.Utilities.translateMsgClrComponent;
 
@@ -48,6 +53,10 @@ public class coordsClear extends SubCommand {
             return false;
         }
 
+        if (args.length >= 2 && (args[1].equals("--link") || args[1].equals("--confirm") || args[1].equals("--cancel"))) {
+            return handleButton(player, args);
+        }
+
         boolean force = args[args.length - 1].equalsIgnoreCase("--force");
         int length = force ? args.length - 1 : args.length;
         if (length < 2 || length > 4) {
@@ -76,12 +85,57 @@ public class coordsClear extends SubCommand {
             return false;
         }
 
+        return clear(player, config, matches, all);
+    }
+
+    private boolean handleButton(Player player, String[] args) {
+        if (args.length != 3) {
+            player.sendMessage(errorMessage("coords_clear"));
+            return false;
+        }
+        CoordActions actions = PlayerCache.get(player).getCoordActions();
+        if (args[1].equals("--link")) {
+            Coord coord = actions.resolve(player, new ConfigPlayer(player), args[2]);
+            if (coord == null) return false;
+            confirmDelete(player, coord);
+            return true;
+        }
+        CoordLocation target = actions.consumeDelete(args[2]);
+        if (target == null) {
+            player.sendMessage(errorMessage("coords_action_expired"));
+            return false;
+        }
+        if (args[1].equals("--cancel")) {
+            player.sendMessage(translateMsgClr(cmdHeader("coords") + "&FDeletion cancelled."));
+            return true;
+        }
+        ConfigPlayer config = new ConfigPlayer(player);
+        Coord coord = CoordActions.resolve(player, config, target);
+        return coord != null && clear(player, config, List.of(coord), false);
+    }
+
+    private void confirmDelete(Player player, Coord coord) {
+        String id = PlayerCache.get(player).getCoordActions().requestDelete(coord);
+        TextComponent prompt = translateMsgClrComponent(cmdHeader("coords") + "&FDelete ");
+        prompt.addExtra(coord.getDestination().getComponent());
+        prompt.addExtra("? ");
+        prompt.addExtra(button("Confirm", ChatColor.RED, "Permanently delete this coordinate. Expires in 60 seconds.",
+                ClickEvent.Action.RUN_COMMAND, "/coords clear --confirm " + id));
+        prompt.addExtra(" ");
+        prompt.addExtra(button("Cancel", ChatColor.GREEN, "Keep this coordinate",
+                ClickEvent.Action.RUN_COMMAND, "/coords clear --cancel " + id));
+        player.spigot().sendMessage(prompt);
+    }
+
+    private boolean clear(Player player, ConfigPlayer config, List<Coord> matches, boolean all) {
         // Only remove coordinates in scope. Leave unloaded worlds and player statistics intact.
         for (Coord coord : matches) config.getConfig().set(coord.getPath(), null);
         if (!config.save()) {
             player.sendMessage(errorMessage("broken_player_config"));
             return false;
         }
+        CoordActions actions = PlayerCache.get(player).getCoordActions();
+        for (Coord coord : matches) actions.invalidate(coord);
         if (all) {
             player.sendMessage(translateMsgClr(cmdHeader("coords") + "&FCleared " + matches.size() + " saved coordinate(s)."));
         } else {

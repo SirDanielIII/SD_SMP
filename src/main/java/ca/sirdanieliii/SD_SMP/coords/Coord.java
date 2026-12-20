@@ -1,5 +1,6 @@
 package ca.sirdanieliii.SD_SMP.coords;
 
+import ca.sirdanieliii.SD_SMP.PlayerCache;
 import ca.sirdanieliii.SD_SMP.commands.CommandManager;
 import ca.sirdanieliii.SD_SMP.commands.subcommands.coords.coordsTeleport;
 import ca.sirdanieliii.SD_SMP.configuration.ConfigManager;
@@ -71,6 +72,7 @@ public class Coord {
             return false;
         }
 
+        PlayerCache.get(player).getCoordActions().invalidate(this);
         TextComponent returnMsg = translateMsgClrComponent(cmdHeader("coords") + "&FSaved ");
         returnMsg.addExtra(getListComponent(player));
         player.spigot().sendMessage(returnMsg);

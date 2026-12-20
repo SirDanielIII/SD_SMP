@@ -1,5 +1,6 @@
 package ca.sirdanieliii.SD_SMP.commands.subcommands.coords;
 
+import ca.sirdanieliii.SD_SMP.PlayerCache;
 import ca.sirdanieliii.SD_SMP.commands.SubCommand;
 import ca.sirdanieliii.SD_SMP.configuration.ConfigManager;
 import ca.sirdanieliii.SD_SMP.configuration.configs.ConfigPlayer;
@@ -51,6 +52,15 @@ public class coordsSend extends SubCommand {
             return false;
         }
 
+        if (args[1].equalsIgnoreCase("--link")) {
+            if (args.length == 3) {
+                player.sendMessage(errorMessage("missing_players"));
+                return false;
+            }
+            Coord coord = PlayerCache.get(player).getCoordActions().resolve(player, new ConfigPlayer(player), args[2]);
+            return coord != null && sendCoords(player, coord, args, 3);
+        }
+
         boolean here = args[1].equalsIgnoreCase("here");
         int start = 2;
         World world = null;
@@ -61,7 +71,8 @@ public class coordsSend extends SubCommand {
             if (start < args.length && !args[start].equals("--")) {
                 // Do not fall back to sharing the main world's location when a world was mistyped.
                 boolean unknownBeforePlayers = start + 1 < args.length && Bukkit.getPlayerExact(args[start]) == null;
-                if (unknownBeforePlayers || CoordsUtility.findWorld(args[start]) != null) worldName = args[start++];
+                boolean beforeSeparator = start + 1 < args.length && args[start + 1].equals("--");
+                if (beforeSeparator || unknownBeforePlayers || CoordsUtility.findWorld(args[start]) != null) worldName = args[start++];
             }
             world = CoordsUtility.resolveWorld(player, dimension, worldName);
             if (world == null) return false;
@@ -122,11 +133,14 @@ public class coordsSend extends SubCommand {
     @Override
     public List<String> getSubcommandArgs(Player player, String[] args) {
         List<String> suggestions = new ArrayList<>();
-        if (args.length <= 4 && (args.length == 2 || !args[1].equalsIgnoreCase("here"))) {
+        boolean link = args[1].equalsIgnoreCase("--link");
+        if (!link && args.length <= 4 && (args.length == 2 || !args[1].equalsIgnoreCase("here"))) {
             suggestions.addAll(CoordsUtility.savedSuggestions(new ConfigPlayer(player), player, args));
         }
-        if (args.length >= 3) {
-            List<String> previous = Arrays.asList(args).subList(2, args.length - 1);
+        int separator = Arrays.asList(args).indexOf("--");
+        int start = link ? 3 : Math.max(2, separator + 1);
+        if (args.length > start) {
+            List<String> previous = Arrays.asList(args).subList(start, args.length - 1);
             for (Player target : Bukkit.getOnlinePlayers()) {
                 if (player.equals(target) || !player.canSee(target)) continue;
                 if (previous.stream().noneMatch(target.getName()::equalsIgnoreCase)) suggestions.add(target.getName());

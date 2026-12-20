@@ -83,6 +83,23 @@ same world asks for confirmation. Use `/coords set base here --force` to replace
 Saved names are sorted alphabetically across loaded worlds before pagination. Matching names show the
 current world first. Sorting only affects the displayed results and tab completion. It leaves YAML order intact.
 
+#### Clickable list actions in 2.1.0
+
+Each result from `/coords list` offers the actions you have permission to use.
+
+| Button | What happens |
+| --- | --- |
+| **Track** | Starts a private trail to that save. Appears only for coordinates in your current world. |
+| **Share** | Fills in `/coords send` with the coordinate and world. Add one or more player names with Tab, then press Enter to send. |
+| **Delete** | Shows the exact name, position and world. Choose **Confirm** within 60 seconds to delete that save or **Cancel** to keep it. |
+
+Only the newest delete prompt works. Changing the save or disconnecting invalidates the prompt.
+Typed `/coords clear <name>` still clears a unique match immediately. Bulk clears still ask for confirmation
+unless you use `--force`.
+
+List buttons can also target legacy saves with spaces or reserved names. For these names, Share fills
+in a personal link instead of the name. Add recipients as usual. If a link expires, run `/coords list` again.
+
 Without a dimension, `set` uses your current world. An explicit `overworld`, `nether` or `the_end` selects the
 main world for that dimension unless you also specify a world. Use the world's actual environment, even for
 Multiverse worlds. Use Tab to complete a world name or its UUID. Put `--` before recipients if a player shares
@@ -169,8 +186,8 @@ and the other players' files still load. Check the server log for the affected f
 - Coordinates migrate when the main world for their dimension is available. Valid keys keep their
   original spelling and punctuation. If the destination already contains the exact name, the incoming
   entry gets the first free suffix starting with `_2`. Renames appear in the server log.
-  Legacy names with spaces or reserved words still appear in `/coords list all`, but some cannot
-  be targeted individually with the single-word command syntax.
+  Use the buttons in `/coords list all` for legacy names with spaces or reserved words that conflict
+  with the single-word command syntax.
 - Unchanged files keep their formatting. Rewriting YAML may drop inline comments.
 
 ### Adding a config migration

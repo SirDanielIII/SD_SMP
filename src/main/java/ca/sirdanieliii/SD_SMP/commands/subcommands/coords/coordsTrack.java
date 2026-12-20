@@ -49,6 +49,20 @@ public class coordsTrack extends SubCommand {
             return false;
         }
         CoordTracker tracker = PlayerCache.get(player).getTracker();
+        if (args[1].equalsIgnoreCase("--link")) {
+            if (args.length != 3) {
+                player.sendMessage(errorMessage("coords_track"));
+                return false;
+            }
+            Coord target = PlayerCache.get(player).getCoordActions().resolve(player, new ConfigPlayer(player), args[2]);
+            if (target == null) return false;
+            if (!target.getWorld().equals(player.getWorld())) {
+                player.sendMessage(errorMessage("coords_track_current_world"));
+                return false;
+            }
+            tracker.start(player, target.getDestination());
+            return true;
+        }
         // An explicit dimension still allows a saved coordinate called "stop".
         if (args.length == 2 && args[1].equalsIgnoreCase("stop")) {
             if (tracker.getTarget() == null) {

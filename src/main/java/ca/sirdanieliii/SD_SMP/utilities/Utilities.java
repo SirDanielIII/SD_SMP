@@ -13,6 +13,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class Utilities {
+    private static final Pattern HEX_COLOUR = Pattern.compile("&#[0-9a-fA-F]{6}");
+
     /**
      * Finds a safe location 2 blocks in front of the player.
      *
@@ -112,17 +114,10 @@ public class Utilities {
     }
 
     public static String translateMsgClr(String msg) {
-        // Original code by Kody Simpson -> https://gitlab.com/kody-simpson/spigot/1.16-color-translator/-/blob/master/ColorUtils.java
-        String[] texts = msg.split(String.format("((?<=%1$s)|(?=%1$s))", "&"));
-        StringBuilder finalMsg = new StringBuilder();
-        for (int i = 0; i < texts.length; i++) {
-            if (texts[i].equalsIgnoreCase("&")) {
-                i++; // Get the next string
-                if (texts[i].charAt(0) == '#') finalMsg.append(net.md_5.bungee.api.ChatColor.of(texts[i].substring(0, 7))).append(texts[i].substring(7));
-                else finalMsg.append(net.md_5.bungee.api.ChatColor.translateAlternateColorCodes('&', "&" + texts[i]));
-            } else finalMsg.append(texts[i]);
-        }
-        return finalMsg.toString();
+        // Only consume complete hex codes. Incomplete codes and trailing ampersands stay literal.
+        String coloured = HEX_COLOUR.matcher(msg).replaceAll(match ->
+                net.md_5.bungee.api.ChatColor.of(match.group().substring(1)).toString());
+        return net.md_5.bungee.api.ChatColor.translateAlternateColorCodes('&', coloured);
     }
 
     public static TextComponent translateMsgClrComponent(String text) {

@@ -19,6 +19,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.SignChangeEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.entity.PlayerDeathEvent;
@@ -73,6 +74,20 @@ class GameplayTest {
         assertTrue(ConfigManager.reloadConfigs());
         ConfigManager.lightningOnPlayerKill = false;
         originalWand = ItemManager.wand;
+    }
+
+    @Test
+    void incompleteSignColoursStayLiteralWithoutBreakingOtherLines() {
+        String[] lines = {"&", "&aGreen &", "&#12 &bBlue", "&#ABCxyz &#00aBFFHex"};
+        SignChangeEvent event = new SignChangeEvent(mock(Block.class), alex, lines.clone());
+        new Events().onSignChange(event);
+        assertArrayEquals(new String[]{"&", "§aGreen &", "&#12 §bBlue",
+                "&#ABCxyz " + net.md_5.bungee.api.ChatColor.of("#00aBFF") + "Hex"}, event.getLines());
+
+        ConfigManager.signColourCodeSupport = false;
+        SignChangeEvent disabled = new SignChangeEvent(mock(Block.class), alex, lines.clone());
+        new Events().onSignChange(disabled);
+        assertArrayEquals(lines, disabled.getLines());
     }
 
     private Player player(String name) {

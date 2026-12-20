@@ -309,12 +309,7 @@ public class Events implements Listener {
             if (line == null) {
                 continue;
             }
-            try {
-                line = translateMsgClr(line);
-            } catch (StringIndexOutOfBoundsException ignored) { // translateMsgClr will error out if an incomplete hex code is given
-                continue;
-            }
-            event.setLine(i, line);
+            event.setLine(i, translateMsgClr(line));
         }
     }
 }

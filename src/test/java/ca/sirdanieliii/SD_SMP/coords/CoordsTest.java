@@ -7,6 +7,7 @@ import ca.sirdanieliii.SD_SMP.configuration.ConfigManager;
 import ca.sirdanieliii.SD_SMP.events.Events;
 import net.md_5.bungee.api.ChatMessageType;
 import net.md_5.bungee.api.chat.BaseComponent;
+import net.md_5.bungee.api.chat.ClickEvent;
 import org.bukkit.*;
 import org.bukkit.command.Command;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -157,12 +158,186 @@ class CoordsTest {
         return BaseComponent.toPlainText(chat.toArray(new BaseComponent[0]));
     }
 
+    private String button(String label) {
+        for (BaseComponent message : chat) {
+            if (message.getExtra() == null) continue;
+            for (BaseComponent part : message.getExtra()) {
+                if (!part.toPlainText().equals("[" + label + "]")) continue;
+                assertNotNull(part.getHoverEvent());
+                ClickEvent click = part.getClickEvent();
+                assertEquals(label.equals("Share") ? ClickEvent.Action.SUGGEST_COMMAND : ClickEvent.Action.RUN_COMMAND,
+                        click.getAction());
+                assertTrue(click.getValue().startsWith("/coords "));
+                return click.getValue().substring("/coords ".length());
+            }
+        }
+        return fail("Missing button " + label + " in " + text());
+    }
+
     private String path(World world, String name) {
         return "coordinates." + world.getUID() + ".coords." + name;
     }
 
     private YamlConfiguration saved() {
         return YamlConfiguration.loadConfiguration(data.toFile());
+    }
+
+    @Test
+    void listButtonsTargetTheSelectedRowOnEveryPageAndKeepTeleportSeparate() {
+        ConfigManager.linesPerPaginatedChat = 1;
+        run("set Home 40 60 7 overworld");
+        run("set Home 90 70 2");
+        assertFalse(text().contains("[Delete]"));
+        run("list Home overworld --SHOWALL");
+        String next = click(chat, "list");
+        String track = button("Track");
+        assertNotNull(click(chat, "teleport"));
+        assertEquals("send Home overworld SnowyMountainArena -- ", button("Share"));
+        assertTrue(button("Delete").startsWith("clear --link "));
+        run(track);
+        assertEquals(90.5, PlayerCache.get(player).getTracker().getTarget().x());
+        run(next);
+        assertFalse(text().contains("[Track]"));
+        String share = button("Share");
+        assertEquals("send Home overworld Test -- ", share);
+        assertTrue(received.isEmpty());
+        assertEquals(List.of("Alex"), complete(share));
+        run(share + "Alex Alex");
+        assertEquals(1, received.size());
+        assertTrue(received.get(0).toPlainText().contains("40 60 7"));
+        assertFalse(received.get(0).toPlainText().contains("[Share]"));
+        assertFalse(received.get(0).toPlainText().contains("[Delete]"));
+        assertNotNull(click(received, "teleport"));
+        when(player.getWorld()).thenReturn(main);
+        run(track);
+        verify(player).sendMessage(contains("current world"));
+    }
+
+    @Test
+    void deleteNeedsASeparatePersonalConfirmationAndCanBeCancelled() throws IOException {
+        run("set Mine 40 60 7 overworld");
+        run("set Mine 90 70 2");
+        String before = Files.readString(data);
+        run("list Mine overworld");
+        String delete = button("Delete");
+        run(delete + " --force");
+        run(delete);
+        assertTrue(text().contains("Mine") && text().contains("40 60 7") && text().contains("Test"));
+        String confirm = button("Confirm");
+        String cancel = button("Cancel");
+        assertNotEquals(delete, confirm);
+        assertEquals(before, Files.readString(data));
+        run(cancel);
+        run(confirm);
+        assertEquals(before, Files.readString(data));
+        run(delete);
+        confirm = button("Confirm");
+        manager.onCommand(alex, command, "coords", confirm.split(" "));
+        verify(alex).sendMessage(contains("expired"));
+        assertEquals(before, Files.readString(data));
+        run(confirm);
+        assertTrue(text().contains("Cleared"));
+        assertFalse(saved().contains(path(main, "Mine")));
+        assertTrue(saved().contains(path(arena, "Mine")));
+        run("set Mine 40 60 7 overworld");
+        run(confirm);
+        run(delete);
+        assertTrue(chat.isEmpty());
+        assertTrue(saved().contains(path(main, "Mine")));
+    }
+
+    @Test
+    void oldPromptsCannotDeleteReplacementsOrUnloadedWorlds() throws IOException {
+        run("set Base 12 70 10");
+        run("list Base");
+        String delete = button("Delete");
+        run(delete);
+        String old = button("Confirm");
+        run(delete);
+        String current = button("Confirm");
+        run(old);
+        assertTrue(saved().contains(path(arena, "Base")));
+        run("set Base 28 70 10 --force");
+        run(current);
+        assertEquals(28, saved().getInt(path(arena, "Base.x")));
+        run("list Base");
+        delete = button("Delete");
+        run(delete);
+        current = button("Confirm");
+        YamlConfiguration file = saved();
+        file.set(path(arena, "Base.x"), 38);
+        file.save(data.toFile());
+        run(current);
+        assertEquals(38, saved().getInt(path(arena, "Base.x")));
+        run("list Base");
+        run(button("Delete"));
+        current = button("Confirm");
+        worlds.remove(arena);
+        run(current);
+        worlds.add(arena);
+        run(current);
+        assertTrue(saved().contains(path(arena, "Base")));
+    }
+
+    @Test
+    void listUsesCurrentPermissionsAndOldButtonsExpireOnLogout() {
+        run("set Base 43 55 10");
+        run("list Base");
+        String track = button("Track");
+        String share = button("Share");
+        String delete = button("Delete");
+        run(delete);
+        String confirm = button("Confirm");
+        for (String action : List.of("send", "clear", "track", "teleport")) {
+            when(player.hasPermission("sd_smp.coords." + action)).thenReturn(false);
+        }
+        run("list Base");
+        assertTrue(text().contains("Base"));
+        assertFalse(text().contains("[Delete]") || text().contains("[Track]") || text().contains("[Share]"));
+        assertNull(click(chat, "teleport"));
+        run(track);
+        run(share + "Alex");
+        run(delete);
+        run(confirm);
+        verify(player, times(4)).sendMessage(contains("permission"));
+        assertTrue(received.isEmpty());
+        assertTrue(tasks.isEmpty());
+        when(player.hasPermission("sd_smp.coords.clear")).thenReturn(true);
+        when(player.hasPermission("sd_smp.coords.track")).thenReturn(true);
+        PlayerCache.remove(player);
+        run(confirm);
+        run(track);
+        run(delete);
+        assertTrue(chat.isEmpty());
+        assertTrue(tasks.isEmpty());
+        assertTrue(saved().contains(path(arena, "Base")));
+    }
+
+    @Test
+    void legacyNamesAreHandledLiterallyByListActions() throws IOException {
+        run("set Other 25 64 7");
+        for (String name : List.of("all", "here", "My Base", "--force")) {
+            YamlConfiguration file = saved();
+            file.set(path(arena, name + ".x"), 44);
+            file.set(path(arena, name + ".y"), 73);
+            file.set(path(arena, name + ".z"), 31);
+            file.save(data.toFile());
+            run("list all");
+            chat.removeIf(line -> !line.toPlainText().contains(name + " ["));
+            String track = button("Track");
+            String share = button("Share");
+            String delete = button("Delete");
+            run(track);
+            assertEquals(name, PlayerCache.get(player).getTracker().getTarget().name());
+            assertEquals(List.of("Alex"), complete(share));
+            received.clear();
+            run(share + "Alex");
+            assertTrue(received.get(0).toPlainText().contains(name + " [44 73 31]"));
+            run(delete);
+            run(button("Confirm"));
+            assertFalse(saved().contains(path(arena, name)));
+            assertTrue(saved().contains(path(arena, "Other")));
+        }
     }
 
     @Test
