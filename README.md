@@ -8,7 +8,7 @@ player death/kill statistics.
 SD_SMP requires **Minecraft 1.18 or newer** and **Java 17 or newer**.
 Use the Java version required by your server if it needs a newer runtime.
 The plugin targets the Spigot 1.18 API and runs on compatible Paper servers.
-See the [regression report](SD_SMP-test-report.md) for tested server builds and coverage.
+The [2.0.0-ALPHA-03 regression report](SD_SMP-test-report.md) records the server builds and coverage for that earlier build.
 
 ---
 
@@ -83,7 +83,7 @@ same world asks for confirmation. Use `/coords set base here --force` to replace
 Saved names are sorted alphabetically across loaded worlds before pagination. Matching names show the
 current world first. Sorting only affects the displayed results and tab completion. It leaves YAML order intact.
 
-#### Clickable list actions in 2.1.0
+#### Clickable list actions in 2.0.0
 
 Each result from `/coords list` offers the actions you have permission to use.
 
@@ -125,8 +125,9 @@ on `/smp reload`. Invalid or nonpositive values use the default.
 #### Teleport history
 
 Players with `sd_smp.coords.teleport` can click the numbers in chat to teleport to the displayed block.
-This uses the exact saved position, so check the destination for hazards first. Links are personal and
-expire on disconnect or after 256 newer links.
+Check the destination for hazards first. The plugin requests the saved position, but the server may
+adjust the landing height if the block is occupied. Links are personal and expire on disconnect or
+after 256 newer links.
 
 `/coords teleport` shows the last 100 positions from successful coordinate teleports in this session,
 newest first. The arrow marks your current history entry. Click a row to jump there or use
@@ -339,25 +340,8 @@ custom-sleep-messages-clr: '&B'
 
 </details>
 
-<details>
-<summary>error_messages.yml</summary>
-
-```yaml
-# Has not been finalized for coords-rework branch
-# https://github.com/SirDanielIII/SD_SMP/blob/master/src/main/resources/messages.yml
-```
-
-</details>
-
-<details>
-<summary>messages.yml</summary>
-
-```yaml
-# Has not been finalized for coords-rework branch
-# https://github.com/SirDanielIII/SD_SMP/blob/master/src/main/resources/error_messages.yml
-```
-
-</details>
+- [error_messages.yml](src/main/resources/error_messages.yml) contains command syntax and error messages.
+- [messages.yml](src/main/resources/messages.yml) contains join, quit and sleep messages and phrases for death and kill statistics.
 
 ### Default Player Config
 
@@ -385,6 +369,7 @@ coordinates: [ ]
 
 | Node                     | Description                  | Default |
 |--------------------------|------------------------------|---------|
+| `sd_smp.smp.reload`      | `/smp reload`                | `op`    |
 | `sd_smp.god.wand`        | Use the Wand of the Gods     | `op`    |
 | `sd_smp.ivan.*`          | All Ivan summoning commands  | `op`    |
 | `sd_smp.ivan.dog`        | Summon a dog                 | `op`    |
@@ -398,7 +383,7 @@ coordinates: [ ]
 | `sd_smp.coords.track`    | Track a saved coordinate     | `true`  |
 | `sd_smp.death.*`         | All death commands           | `true`  |
 | `sd_smp.death.kdr`       | `/death kdr`                 | `true`  |
-| `sd_smp.death.kills`     | `/death kills`               | `true`  |
+| `sd_smp.death.murders`   | `/death kills`               | `true`  |
 | `sd_smp.death.player`    | `/death player`              | `true`  |
 | `sd_smp.death.nonplayer` | `/death nonplayer`           | `true`  |
 | `sd_smp.death.total`     | `/death total`               | `true`  |
